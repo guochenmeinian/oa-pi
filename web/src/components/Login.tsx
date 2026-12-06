@@ -7,7 +7,7 @@ import Icon, { type IconName } from "./Icon";
 import Mascot, { type Mood } from "./Mascot";
 import styles from "./Login.module.css";
 
-const GITHUB = "https://github.com/guochenmeinian/oa-agent";
+const GITHUB = "https://github.com/guochenmeinian/oa-pi";
 const SERIES = "https://my.feishu.cn/wiki/REE6wlLe4iQoPKkzfGQcjY6znHb";
 
 /* ---------------- 演示回放：三段真实运行的记录（Diego Rossi 身份），不调用后端 ---------------- */
