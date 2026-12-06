@@ -1,0 +1,6 @@
+apiVersion: v2
+name: oa-pi
+description: OA 助手 · 企业员工制度问答与个人数据助手（部门 Agent 模板化部署）
+type: application
+version: 0.1.0
+appVersion: "1.0"

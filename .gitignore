@@ -1,0 +1,45 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Node
+node_modules/
+web/dist/
+.npm-cache/
+.next/
+out/
+
+# Env / secrets
+.env
+.env.local
+backend/.env
+*.pem
+
+# Data / runtime（data/org 与 data/eval 纳入版本管理；原始仓库和语料可由脚本重建）
+data/raw/
+data/corpus/
+# 入库缓存（向量 + LLM 元数据，scripts.build_index 生成）
+data/index/
+backend/logs/
+volumes/
+chroma_data/
+*.log
+
+# OS / IDE
+.DS_Store
+.idea/
+.vscode/
+
+# TypeScript 增量编译缓存
+*.tsbuildinfo

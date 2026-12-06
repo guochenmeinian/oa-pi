@@ -1,0 +1,67 @@
+/* 设计系统：白底 + 品牌蓝，大字号无衬线，胶囊按钮，细分隔线（参考 Coinbase 的产品界面风格） */
+:root {
+  --bg: #ffffff;
+  --surface: #f7f8fa;
+  --surface-2: #eef0f3;
+  --panel: #ffffff;
+  --panel-soft: #f7f8fa;
+  --ink: #0a0b0d;
+  --text: #0a0b0d;
+  --muted: #5b616e;
+  --muted-2: #8a919e;
+  --border: #e3e5e8;
+  --border-strong: #cfd3d9;
+  --primary: #0052ff;
+  --primary-dark: #003ecb;
+  --primary-hover: #0045d8;
+  --primary-soft: #eef3ff;
+  --accent: #0052ff;
+  --accent-soft: #eef3ff;
+  --success: #098551;
+  --success-soft: #e6f6ee;
+  --warning: #b25e09;
+  --warning-soft: #fdf3e6;
+  --danger: #cf202f;
+  --danger-soft: #fdecee;
+  --info: #0052ff;
+  --info-soft: #eef3ff;
+  --shadow-sm: 0 1px 2px rgba(10, 11, 13, .04);
+  --shadow-md: 0 8px 28px rgba(10, 11, 13, .08);
+  --shadow-lg: 0 24px 64px rgba(10, 11, 13, .14);
+  --radius: 12px;
+  --radius-lg: 20px;
+  --pill: 999px;
+  --assistant-bg: transparent;
+  --user-bg: #f2f4f7;
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Helvetica Neue", "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --mono: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+body {
+  font-family: var(--font);
+  font-size: 15px;
+  line-height: 1.5;
+  background: var(--bg);
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-feature-settings: "tnum" 1;
+}
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; }
+a { color: var(--primary); text-decoration: none; }
+a:hover { text-decoration: underline; }
+code { font-family: var(--mono); }
+:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+::selection { background: #cddcff; color: var(--ink); }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: #d5d9df; border-radius: 999px; border: 3px solid transparent; background-clip: content-box; }
+::-webkit-scrollbar-track { background: transparent; }
+
+@keyframes fadeUp { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes pulseSoft { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
+@keyframes spin { to { transform: rotate(360deg); } }

@@ -1,0 +1,162 @@
+[
+ {
+  "_id": "dept_people",
+  "name": "People Group",
+  "category": "hr",
+  "scope": "core",
+  "handbook_sections": [
+   "people-group",
+   "people-policies",
+   "hiring",
+   "labor-and-employment-notices"
+  ],
+  "head_emp_id": "E0002",
+  "headcount": 16
+ },
+ {
+  "_id": "dept_total_rewards",
+  "name": "Total Rewards",
+  "category": "hr",
+  "scope": "core",
+  "handbook_sections": [
+   "total-rewards"
+  ],
+  "head_emp_id": "E0018",
+  "headcount": 4
+ },
+ {
+  "_id": "dept_finance",
+  "name": "Finance",
+  "category": "finance",
+  "scope": "core",
+  "handbook_sections": [
+   "finance"
+  ],
+  "head_emp_id": "E0022",
+  "headcount": 21
+ },
+ {
+  "_id": "dept_legal",
+  "name": "Legal & Corporate Affairs",
+  "category": "legal",
+  "scope": "core",
+  "handbook_sections": [
+   "legal"
+  ],
+  "head_emp_id": "E0043",
+  "headcount": 12
+ },
+ {
+  "_id": "dept_security",
+  "name": "Security",
+  "category": "security",
+  "scope": "core",
+  "handbook_sections": [
+   "security"
+  ],
+  "head_emp_id": "E0055",
+  "headcount": 21
+ },
+ {
+  "_id": "dept_it",
+  "name": "Enterprise Technology & IT",
+  "category": "it",
+  "scope": "core",
+  "handbook_sections": [
+   "business-technology",
+   "eta",
+   "tools-and-tips"
+  ],
+  "head_emp_id": "E0076",
+  "headcount": 16
+ },
+ {
+  "_id": "dept_company",
+  "name": "Company & Leadership",
+  "category": "general",
+  "scope": "core",
+  "handbook_sections": [
+   "company",
+   "communication",
+   "leadership",
+   "about",
+   "ceo",
+   "eba",
+   "entity",
+   "acquisitions"
+  ],
+  "head_emp_id": "E0001",
+  "headcount": 4
+ },
+ {
+  "_id": "dept_engineering",
+  "name": "Engineering",
+  "category": "engineering",
+  "scope": "standard",
+  "handbook_sections": [
+   "engineering",
+   "product-development"
+  ],
+  "head_emp_id": "E0095",
+  "headcount": 124
+ },
+ {
+  "_id": "dept_product",
+  "name": "Product",
+  "category": "product",
+  "scope": "full",
+  "handbook_sections": [
+   "product",
+   "upstream-studios"
+  ],
+  "head_emp_id": "E0219",
+  "headcount": 25
+ },
+ {
+  "_id": "dept_marketing",
+  "name": "Marketing",
+  "category": "marketing",
+  "scope": "full",
+  "handbook_sections": [
+   "marketing"
+  ],
+  "head_emp_id": "E0244",
+  "headcount": 41
+ },
+ {
+  "_id": "dept_sales",
+  "name": "Sales",
+  "category": "sales",
+  "scope": "full",
+  "handbook_sections": [
+   "sales",
+   "resellers",
+   "solutions-architects"
+  ],
+  "head_emp_id": "E0285",
+  "headcount": 74
+ },
+ {
+  "_id": "dept_support",
+  "name": "Customer Support & Success",
+  "category": "support",
+  "scope": "full",
+  "handbook_sections": [
+   "support",
+   "customer-experience"
+  ],
+  "head_emp_id": "E0359",
+  "headcount": 33
+ },
+ {
+  "_id": "dept_data",
+  "name": "Enterprise Data",
+  "category": "data",
+  "scope": "full",
+  "handbook_sections": [
+   "enterprise-data"
+  ],
+  "head_emp_id": "E0392",
+  "headcount": 8
+ }
+]

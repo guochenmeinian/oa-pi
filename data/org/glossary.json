@@ -1,0 +1,407 @@
+[
+ {
+  "canonical": "paid time off",
+  "synonyms": [
+   "PTO",
+   "vacation",
+   "annual leave",
+   "holiday",
+   "day off"
+  ]
+ },
+ {
+  "canonical": "expense reimbursement",
+  "synonyms": [
+   "expense report",
+   "reimburse",
+   "claim expenses",
+   "Navan expense"
+  ]
+ },
+ {
+  "canonical": "team member",
+  "synonyms": [
+   "employee",
+   "staff",
+   "colleague"
+  ]
+ },
+ {
+  "canonical": "parental leave",
+  "synonyms": [
+   "maternity leave",
+   "paternity leave",
+   "baby leave"
+  ]
+ },
+ {
+  "canonical": "laptop",
+  "synonyms": [
+   "computer",
+   "notebook",
+   "work machine"
+  ]
+ },
+ {
+  "canonical": "payslip",
+  "synonyms": [
+   "pay stub",
+   "salary slip",
+   "paycheck"
+  ]
+ },
+ {
+  "canonical": "GitLab team member",
+  "synonyms": [
+   "GitLabber"
+  ]
+ },
+ {
+  "canonical": "Non-US or global",
+  "synonyms": [
+   "International",
+   "Rest of world"
+  ]
+ },
+ {
+  "canonical": "MIT Licensed (code is open source) and Proprietary (code is source-available) to refer to code.",
+  "synonyms": [
+   "Enterprise Edition to reference a specific code or \"Paid\" users",
+   "EE Code or EE to reference a specific code or \"Paid\" users"
+  ]
+ },
+ {
+  "canonical": "MIT Licensed (code is open source) and Proprietary (code is source-available) to refer to code.",
+  "synonyms": [
+   "Community Edition to reference a specific code or \"Free\" users",
+   "CE to reference a specific code or \"Free\" users"
+  ]
+ },
+ {
+  "canonical": "Hi people",
+  "synonyms": [
+   "Hi guys"
+  ]
+ },
+ {
+  "canonical": "Ambitious",
+  "synonyms": [
+   "Aggressive"
+  ]
+ },
+ {
+  "canonical": "Team members",
+  "synonyms": [
+   "Employees"
+  ]
+ },
+ {
+  "canonical": "People",
+  "synonyms": [
+   "Resources"
+  ]
+ },
+ {
+  "canonical": "Wider community to refer to people outside of the company",
+  "synonyms": [
+   "Community"
+  ]
+ },
+ {
+  "canonical": "Intentional transparency",
+  "synonyms": [
+   "Radical transparency"
+  ]
+ },
+ {
+  "canonical": "Iteration",
+  "synonyms": [
+   "Sprint"
+  ]
+ },
+ {
+  "canonical": "Refinement",
+  "synonyms": [
+   "Grooming"
+  ]
+ },
+ {
+  "canonical": "Skip this word",
+  "synonyms": [
+   "Obviously"
+  ]
+ },
+ {
+  "canonical": "Delete",
+  "synonyms": [
+   "Deprecate"
+  ]
+ },
+ {
+  "canonical": "Someone from an underrepresented group",
+  "synonyms": [
+   "Diverse candidate",
+   "Diversity candidate",
+   "Diverse team member",
+   "Diversity team member"
+  ]
+ },
+ {
+  "canonical": "Usually, people mean \"non-engineering.\"",
+  "synonyms": [
+   "Non-technical"
+  ]
+ },
+ {
+  "canonical": "Handbook",
+  "synonyms": [
+   "Documentation"
+  ]
+ },
+ {
+  "canonical": "Global Search with the features Basic Global Search and [Advanced Global Search](https://docs.gitlab.com/ee/user/search/advanced_search.html).",
+  "synonyms": [
+   "Search",
+   "Elasticsearch"
+  ]
+ },
+ {
+  "canonical": "Seat link is the number of seats on a license",
+  "synonyms": [
+   "Telemetry"
+  ]
+ },
+ {
+  "canonical": "Guideline or Heuristic",
+  "synonyms": [
+   "Rule of thumb"
+  ]
+ },
+ {
+  "canonical": "Due date",
+  "synonyms": [
+   "Deadline"
+  ]
+ },
+ {
+  "canonical": "prepared, ready, available",
+  "synonyms": [
+   "locked and loaded"
+  ]
+ },
+ {
+  "canonical": "Legacy",
+  "synonyms": [
+   "Grandfathered"
+  ]
+ },
+ {
+  "canonical": "Allowlist",
+  "synonyms": [
+   "Whitelist",
+   "Blacklist"
+  ]
+ },
+ {
+  "canonical": "Proof of concept",
+  "synonyms": [
+   "POC"
+  ]
+ },
+ {
+  "canonical": "GitLab metrics dashboard",
+  "synonyms": [
+   "GitLab monitoring dashboard"
+  ]
+ },
+ {
+  "canonical": "Different class of team member",
+  "synonyms": [
+   "Second-class citizen"
+  ]
+ },
+ {
+  "canonical": "Start of the meeting",
+  "synonyms": [
+   "Top of the hour",
+   "Bottom of the hour"
+  ]
+ },
+ {
+  "canonical": "Go-between",
+  "synonyms": [
+   "Middleman"
+  ]
+ },
+ {
+  "canonical": "Boring solution",
+  "synonyms": [
+   "Poor man's solution"
+  ]
+ },
+ {
+  "canonical": "I forgot",
+  "synonyms": [
+   "Senior moment"
+  ]
+ },
+ {
+  "canonical": "Twice weekly/monthly",
+  "synonyms": [
+   "Biweekly",
+   "Bimonthly"
+  ]
+ },
+ {
+  "canonical": "[E-group](https://handbook.gitlab.com/handbook/company/structure/#e-group) leader",
+  "synonyms": [
+   "Functional group leader"
+  ]
+ },
+ {
+  "canonical": "Department or team (depending on the context)",
+  "synonyms": [
+   "Functional group"
+  ]
+ },
+ {
+  "canonical": "The entire Handbook is our standard operating procedure.",
+  "synonyms": [
+   "Learning",
+   "Playbook",
+   "FAQ",
+   "Standard Operating Procedure",
+   "Training"
+  ]
+ },
+ {
+  "canonical": "Knowledge worker",
+  "synonyms": [
+   "White-collar workers",
+   "Blue-collar workers"
+  ]
+ },
+ {
+  "canonical": "[CustomersDot](https://gitlab.com/gitlab-org/customers-gitlab-com/-/tree/main/doc/architecture#customersdot)",
+  "synonyms": [
+   "Portal"
+  ]
+ },
+ {
+  "canonical": "Blemish",
+  "synonyms": [
+   "Black Mark"
+  ]
+ },
+ {
+  "canonical": "Voluntary Attrition",
+  "synonyms": [
+   "Poaching",
+   "Raiding"
+  ]
+ },
+ {
+  "canonical": "Reference Architecture",
+  "synonyms": [
+   "High Availability"
+  ]
+ },
+ {
+  "canonical": "Completed Solution",
+  "synonyms": [
+   "Final Solution"
+  ]
+ },
+ {
+  "canonical": "Marketing Homepage",
+  "synonyms": [
+   "Homepage"
+  ]
+ },
+ {
+  "canonical": "[CProdO](https://handbook.gitlab.com/job-description-library/product/chief-product-officer/)",
+  "synonyms": [
+   "CPO as an abbreviation for Chief Product Officer"
+  ]
+ },
+ {
+  "canonical": "[TAMkt](https://internal.gitlab.com/handbook/product/investment/)",
+  "synonyms": [
+   "TAM as an abbreviation for Total Addressable Marketing"
+  ]
+ },
+ {
+  "canonical": "Living our Values",
+  "synonyms": [
+   "Drinking the Kool-Aid"
+  ]
+ },
+ {
+  "canonical": "Game of Cat and Mouse",
+  "synonyms": [
+   "War of Attrition"
+  ]
+ },
+ {
+  "canonical": "Public or private stream",
+  "synonyms": [
+   "Livestream"
+  ]
+ },
+ {
+  "canonical": "Months (Jun-Aug, Mar-May etc) or more precise date ranges.",
+  "synonyms": [
+   "Seasons (Autumn/Fall/Spring/Summer/Winter)"
+  ]
+ },
+ {
+  "canonical": "Leader",
+  "synonyms": [
+   "Master (unless used to describe the mastery of a specific topic. )",
+   "Slave"
+  ]
+ },
+ {
+  "canonical": "Zuora Billing",
+  "synonyms": [
+   "Zuora"
+  ]
+ },
+ {
+  "canonical": "The name of the specific survey you are referring to - i.e., Global Benefits Survey, Engagement Survey, Values Survey, Inclusion Survey, etc.",
+  "synonyms": [
+   "CultureAmp"
+  ]
+ },
+ {
+  "canonical": "Redundancy or dismissal for operational reasons",
+  "synonyms": [
+   "Reduction in Force (RiF)"
+  ]
+ },
+ {
+  "canonical": "Personal Data",
+  "synonyms": [
+   "PII"
+  ]
+ },
+ {
+  "canonical": "GitLab.com or .com",
+  "synonyms": [
+   "GitLab SaaS",
+   "SaaS (when referring to GitLab.com or Dedicated)"
+  ]
+ },
+ {
+  "canonical": "The more specific consumption building block from the [Internal Pricing Handbook](https://internal.gitlab.com/handbook/product/pricing/glossary-of-terms-and-resources/consumption-pricing/#core-consumption-building-blocks)",
+  "synonyms": [
+   "Consumption Pricing"
+  ]
+ },
+ {
+  "canonical": "deceptive pattern",
+  "synonyms": [
+   "dark pattern"
+  ]
+ }
+]

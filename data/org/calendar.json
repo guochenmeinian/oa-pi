@@ -1,0 +1,12 @@
+{
+ "fiscal_year": "FY2027",
+ "fiscal_year_start": "2026-02-01",
+ "fiscal_year_end": "2027-01-31",
+ "fiscal_quarter_ends": [
+  "2026-04-30",
+  "2026-07-31",
+  "2026-10-31",
+  "2027-01-31"
+ ],
+ "note": "GitLab 财年于 1 月 31 日结束（见 handbook finance/expenses）"
+}
