@@ -3190,5 +3190,37 @@
   "pay_frequency": "monthly",
   "retirement_401k_rate": 0.0,
   "effective_date": "2026-01-01"
+ },
+ {
+  "emp_id": "E0400",
+  "currency": "BRL",
+  "base_salary": 196700.0,
+  "pay_frequency": "monthly",
+  "retirement_401k_rate": 0.0,
+  "effective_date": "2026-11-16"
+ },
+ {
+  "emp_id": "E0401",
+  "currency": "EUR",
+  "base_salary": 104900.0,
+  "pay_frequency": "monthly",
+  "retirement_401k_rate": 0.0,
+  "effective_date": "2026-10-19"
+ },
+ {
+  "emp_id": "E0402",
+  "currency": "USD",
+  "base_salary": 173500.0,
+  "pay_frequency": "monthly",
+  "retirement_401k_rate": 0.04,
+  "effective_date": "2026-11-02"
+ },
+ {
+  "emp_id": "E0403",
+  "currency": "EUR",
+  "base_salary": 92000.0,
+  "pay_frequency": "monthly",
+  "retirement_401k_rate": 0.0,
+  "effective_date": "2026-11-30"
  }
 ]

@@ -157,10 +157,33 @@ def build(scope: str) -> None:
         print(f"  {d:22s} {n}")
 
 
+def refresh_acl() -> None:
+    """只按 ACL_RULES 重算 manifest 的 acl 字段（不重新抽取语料）。"""
+    path = CORPUS_DIR / "manifest.jsonl"
+    rows = [json.loads(l) for l in path.read_text(encoding="utf-8").splitlines() if l.strip()]
+    changed = 0
+    for r in rows:
+        acl = acl_for(r["source_id"].removeprefix("hb:"))
+        changed += acl != r.get("acl")
+        r["acl"] = acl
+    path.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
+    restricted: dict[str, int] = {}
+    for r in rows:
+        if r["acl"] != ["all"]:
+            restricted[",".join(r["acl"])] = restricted.get(",".join(r["acl"]), 0) + 1
+    print(f"acl changed: {changed}  restricted: {sum(restricted.values())}/{len(rows)}")
+    for k, n in sorted(restricted.items(), key=lambda x: -x[1]):
+        print(f"  {n:3d}  {k}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--scope", choices=list(SCOPE_ORDER), default="core")
+    parser.add_argument("--acl-only", action="store_true", help="只按 ACL_RULES 更新 manifest 的 acl，不重新抽取")
     args = parser.parse_args()
+    if args.acl_only:
+        refresh_acl()
+        return
     if not HANDBOOK_CONTENT.exists():
         raise SystemExit(f"未找到 {HANDBOOK_CONTENT}，请先按 data/README.md 克隆 handbook")
     build(args.scope)

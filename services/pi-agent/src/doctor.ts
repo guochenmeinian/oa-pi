@@ -12,7 +12,7 @@ async function main(): Promise<void> {
   const runtime = buildRuntime(config);
   let ok = true;
   try {
-    const out = await runAgent(runtime, "Reply with exactly: OK", "ping");
+    const { text: out } = await runAgent(runtime, "Reply with exactly: OK", "ping");
     console.log(`[PASS] chat (${config.llmModel}): ${out.slice(0, 40)}`);
   } catch (err) {
     ok = false;

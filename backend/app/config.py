@@ -66,6 +66,21 @@ class Settings(BaseSettings):
     async_stream_name: str = "oa:jobs"
     upload_storage_dir: str = "/tmp/oa-pi-uploads"
 
+    # ---- Agent ----
+    # progressive：初始只给 3 个基础工具，load_skill 后追加业务工具（工具列表变化会让后续轮次的前缀缓存失效）
+    # fixed：一开始就给出用户有权用的全部工具（列表不变），仍要求先 load_skill 才能执行
+    agent_tool_mode: str = "fixed"
+    # default：用户画像在最前；cache：不变的内容在前，按"全员 → 按角色 → 按用户 → 按天 → 按请求"排序
+    agent_prompt_layout: str = "cache"
+    # ---- 可切换的对话模型（输入框右下角）：主模型 + 下面这些中转站模型 ----
+    chat_models: str = ("deepseek-v4-pro,turing/gpt-5.5,turing/claude-sonnet-5-5,turing/gemini-3.8-flash,"
+                        "qwen3.8-max,glm-5.4,kimi-k3.1-pro")
+    default_chat_model: str = ""  # 空 = 主模型
+    # 估算费用用的单价：MODEL_PRICES='{"模型名": [未命中输入, 命中缓存输入, 输出]}'（每百万 token）。
+    # 不预置任何价格：网关价、合同价各不相同，没配的模型只统计 token，不估算费用
+    llm_price_currency: str = "$"
+    model_prices: str = ""
+
     # ---- 检索 ----
     vector_backend: str = "memory"  # memory | mongo | chroma | milvus
     hybrid_topk: int = 5

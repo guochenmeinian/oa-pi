@@ -720,7 +720,8 @@
    "E0038",
    "E0039",
    "E0040",
-   "E0042"
+   "E0042",
+   "E0401"
   ],
   "roles": [
    "employee",
@@ -1658,7 +1659,8 @@
    "E0064",
    "E0065",
    "E0067",
-   "E0074"
+   "E0074",
+   "E0403"
   ],
   "roles": [
    "employee",
@@ -2243,7 +2245,8 @@
    "E0087",
    "E0088",
    "E0090",
-   "E0091"
+   "E0091",
+   "E0400"
   ],
   "roles": [
    "employee",
@@ -5902,7 +5905,8 @@
    "E0228",
    "E0235",
    "E0239",
-   "E0243"
+   "E0243",
+   "E0402"
   ],
   "roles": [
    "employee",
@@ -10491,6 +10495,107 @@
    "employee"
   ],
   "capabilities": [
+   "docs:public",
+   "payslip:self",
+   "time_off:self"
+  ]
+ },
+ {
+  "emp_id": "E0400",
+  "name": "Julia Silva",
+  "username": "julia.silva",
+  "email": "julia.silva@example.com",
+  "dept_id": "dept_it",
+  "title": "Associate IT Enterprise Applications Services Management",
+  "level": "Associate",
+  "track": "ic",
+  "manager_id": "E0077",
+  "country": "Brazil",
+  "entity": "Remote.com (PEO)",
+  "currency": "BRL",
+  "hire_date": "2026-11-16",
+  "direct_reports": [],
+  "roles": [
+   "employee"
+  ],
+  "capabilities": [
+   "docs:public",
+   "payslip:self",
+   "time_off:self"
+  ]
+ },
+ {
+  "emp_id": "E0401",
+  "name": "Pedro Novak",
+  "username": "pedro.novak",
+  "email": "pedro.novak@example.com",
+  "dept_id": "dept_finance",
+  "title": "Senior Accounting and External Reporting",
+  "level": "Senior",
+  "track": "ic",
+  "manager_id": "E0023",
+  "country": "Germany",
+  "entity": "Remote.com (PEO)",
+  "currency": "EUR",
+  "hire_date": "2026-10-19",
+  "direct_reports": [],
+  "roles": [
+   "employee",
+   "finance_ops"
+  ],
+  "capabilities": [
+   "docs:dept_finance",
+   "docs:public",
+   "expense:any",
+   "payslip:self",
+   "time_off:self"
+  ]
+ },
+ {
+  "emp_id": "E0402",
+  "name": "Min-jun Brown",
+  "username": "minjun.brown",
+  "email": "min-jun.brown@example.com",
+  "dept_id": "dept_product",
+  "title": "Senior Technical Writing Management",
+  "level": "Senior",
+  "track": "ic",
+  "manager_id": "E0220",
+  "country": "United States",
+  "entity": "GitLab Inc.",
+  "currency": "USD",
+  "hire_date": "2026-11-02",
+  "direct_reports": [],
+  "roles": [
+   "employee"
+  ],
+  "capabilities": [
+   "docs:public",
+   "payslip:self",
+   "time_off:self"
+  ]
+ },
+ {
+  "emp_id": "E0403",
+  "name": "Mei Nguyen",
+  "username": "mei.nguyen",
+  "email": "mei.nguyen@example.com",
+  "dept_id": "dept_security",
+  "title": "Field CISO",
+  "level": "Intermediate",
+  "track": "ic",
+  "manager_id": "E0056",
+  "country": "Ireland",
+  "entity": "GitLab Ireland Ltd",
+  "currency": "EUR",
+  "hire_date": "2026-11-30",
+  "direct_reports": [],
+  "roles": [
+   "employee",
+   "security"
+  ],
+  "capabilities": [
+   "docs:dept_security",
    "docs:public",
    "payslip:self",
    "time_off:self"

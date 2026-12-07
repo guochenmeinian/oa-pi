@@ -16,6 +16,9 @@ class ChatRequest(BaseModel):
     query: str = Field(..., description="用户问题")
     session_id: Optional[str] = None
     dept_ids: Optional[list[str]] = None
+    # 实验变体，只对评测会话（session_id 以 eval- 开头）生效，例如 {"tool_mode": "fixed", "prompt_layout": "cache"}
+    variant: Optional[dict[str, str]] = None
+    model: Optional[str] = None  # 对话模型 id（GET /models 里的一个）；不传用默认模型
 
 
 class FeedbackRequest(BaseModel):
@@ -73,10 +76,16 @@ class LoopPhaseUpdate(BaseModel):
 
 
 class UserMemoryCreate(BaseModel):
-    key: str
-    value: Any
+    key: str = ""
+    value: Any = None
+    text: str = ""          # 自然语言记忆，例如"用户负责 APAC 区客户续约"
     category: str = "preference"
     consent: bool = True
+
+
+class UserMemorySettings(BaseModel):
+    instructions: Optional[str] = None
+    auto_memory: Optional[bool] = None
 
 
 class SourceRef(BaseModel):

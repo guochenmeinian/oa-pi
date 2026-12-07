@@ -10,6 +10,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any, Optional
 
+from app.prompts import load_prompt
 from app.llm.client import ChatMessage, LLMClient
 from app.llm.embeddings import EmbeddingClient
 from app.retrieval.vector_store import VectorStore
@@ -30,18 +31,7 @@ REF_PATTERNS = [
     re.compile(r"\[([^\]]{3,60}(?:Policy|Guide|Process|Benefits))\]\("),
 ]
 
-CONFLICT_PROMPT = """Two handbook passages from different departments cover a similar topic. Do they conflict?
-Return JSON only: {{"is_conflict": false, "reason": "short reason", "confidence": 0.0}}
-
-- Conflict: they give different, incompatible rules for the same matter (limit, deadline, eligibility, approval).
-- No conflict: same substance in different words, or they apply to different groups, countries or situations.
-
-Passage A ({title_a}):
-{text_a}
-
-Passage B ({title_b}):
-{text_b}
-"""
+CONFLICT_PROMPT = load_prompt("ingest/conflict")
 
 
 class ConflictDetector:

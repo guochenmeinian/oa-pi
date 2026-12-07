@@ -71,14 +71,16 @@ def build(headcount: int, seed: int) -> None:
     used_names: set[str] = set()
     employees: list[dict] = []
 
-    def new_emp(dept: dict, title: str, level: str, track: str, manager_id: str | None) -> dict:
+    def new_emp(dept: dict, title: str, level: str, track: str, manager_id: str | None,
+                r: random.Random | None = None) -> dict:
+        r = r or rng
         while True:
-            name = f"{rng.choice(FIRST)} {rng.choice(LAST)}"
+            name = f"{r.choice(FIRST)} {r.choice(LAST)}"
             if name not in used_names:
                 used_names.add(name)
                 break
-        ent = rng.choices(ENTITIES, weights)[0]
-        hire = date(2016, 1, 1) + timedelta(days=rng.randint(0, 3650))
+        ent = r.choices(ENTITIES, weights)[0]
+        hire = date(2016, 1, 1) + timedelta(days=r.randint(0, 3650))
         emp = {
             "emp_id": f"E{len(employees) + 1:04d}", "name": name,
             "username": re.sub(r"[^a-z.]", "", name.lower().replace(" ", ".").replace("ü", "u").replace("á", "a")),
@@ -116,6 +118,23 @@ def build(headcount: int, seed: int) -> None:
             boss = rng.choice(managers or directors or [head])
             new_emp(dept, f"{level} {rng.choice(titles)}" if level != "Intermediate" else rng.choice(titles),
                     level, "ic", boss["emp_id"])
+
+    # 近两个月入职的新人（独立随机数，不影响前面已生成的员工）：给"新人入职跟进"类功能提供数据。
+    # 两位固定挂在演示账号的团队下（Lucas Haddad / IT，Grace Patel / Finance），其余随机挂到某位经理下。
+    hire_rng = random.Random(seed + 1)
+    by_name = {e["name"]: e for e in employees}
+    mgr_pool = [e for e in employees if e["level"] in {"Manager", "Senior Manager"}]
+    for name, hired in [("Lucas Haddad", date(2026, 11, 16)), ("Grace Patel", date(2026, 10, 19)),
+                        (None, date(2026, 11, 2)), (None, date(2026, 11, 30))]:
+        boss = by_name.get(name) if name else hire_rng.choice(mgr_pool)
+        if boss is None:
+            continue
+        dept = next(d for d in DEPARTMENTS if d["_id"] == boss["dept_id"])
+        titles = sorted({t for j in dept["jobs"] for t in job_titles(j)})
+        level = hire_rng.choice(["Associate", "Intermediate", "Senior"])
+        emp = new_emp(dept, f"{level} {hire_rng.choice(titles)}" if level != "Intermediate" else hire_rng.choice(titles),
+                      level, "ic", boss["emp_id"], hire_rng)
+        emp["hire_date"] = hired.isoformat()
 
     reports: dict[str, list[str]] = {}
     for e in employees:
@@ -160,8 +179,11 @@ def build(headcount: int, seed: int) -> None:
         for i in range(rng.randint(2, 6)):
             start = date(2026, 1, 5) + timedelta(days=rng.randint(0, 320))
             days = rng.choice([1, 1, 2, 3, 5, 10])
+            kind = rng.choices(["vacation", "sick", "family", "public_holiday_swap"], [6, 3, 1, 1])[0]
+            if start < date.fromisoformat(e["hire_date"]) + timedelta(days=30):  # 新人入职首月没有假期记录（先抽完随机数，保证其他人数据不变）
+                continue
             time_off.append({"id": f"TO-{e['emp_id']}-{i}", "emp_id": e["emp_id"],
-                             "type": rng.choices(["vacation", "sick", "family", "public_holiday_swap"], [6, 3, 1, 1])[0],
+                             "type": kind,
                              "start": start.isoformat(), "end": (start + timedelta(days=days - 1)).isoformat(),
                              "days": days, "status": "approved" if start < date(2026, 12, 4) else "planned"})
 

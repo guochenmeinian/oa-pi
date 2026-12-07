@@ -10,9 +10,24 @@ from typing import Any, AsyncIterator, Optional
 
 import httpx
 
+from app.llm import usage
+
 from app.utils.logging import get_logger
 
 logger = get_logger(__name__)
+
+
+
+def normalize_usage(raw: Any) -> dict[str, int]:
+    """统一各家 usage：prompt = 全部输入 token，cache_read = 命中前缀缓存的部分（DeepSeek: prompt_cache_hit_tokens；
+    OpenAI: prompt_tokens_details.cached_tokens），output = 输出 token。"""
+    if not isinstance(raw, dict):
+        return {"prompt": 0, "cache_read": 0, "output": 0}
+    hit = raw.get("prompt_cache_hit_tokens")
+    if hit is None:
+        hit = (raw.get("prompt_tokens_details") or {}).get("cached_tokens", 0)
+    return {"prompt": int(raw.get("prompt_tokens") or 0), "cache_read": int(hit or 0),
+            "output": int(raw.get("completion_tokens") or 0)}
 
 
 class LLMError(Exception):
@@ -54,14 +69,29 @@ class LLMClient(ABC):
         self.temperature = temperature
         self.max_tokens = max_tokens
 
-    def _headers(self) -> dict[str, str]:
+    # 对话客户端跟随「本次请求选中的模型」（app.llm.models.CURRENT）；embedding / rerank 用的中转站客户端不跟随
+    follows_selection = False
+    settings: Any = None
+
+    def _target(self) -> tuple[str, str, str]:
+        """(base_url, api_key, model)：有选中模型且本客户端跟随选择时用选中的，否则用自己的配置。"""
+        if self.follows_selection and self.settings is not None:
+            from app.llm import models  # noqa: PLC0415
+
+            opt = models.CURRENT.get()
+            if opt is not None:
+                base, key = models.endpoint(self.settings, opt)
+                return base.rstrip("/"), key, opt.id
+        return self.base_url, self.api_key, self.model
+
+    def _headers(self, api_key: Optional[str] = None) -> dict[str, str]:
         return {
-            "Authorization": f"Bearer {self.api_key}",
+            "Authorization": f"Bearer {api_key if api_key is not None else self.api_key}",
             "Content-Type": "application/json",
         }
 
-    def _chat_url(self) -> str:
-        return f"{self.base_url}/chat/completions"
+    def _chat_url(self, base_url: Optional[str] = None) -> str:
+        return f"{base_url or self.base_url}/chat/completions"
 
     async def complete(
         self,
@@ -72,10 +102,11 @@ class LLMClient(ABC):
         response_format: Optional[dict[str, Any]] = None,
     ) -> str:
         """非流式补全，返回文本。"""
-        if not self.api_key:
+        base, key, model = self._target()
+        if not key:
             raise LLMError("未配置 API Key，无法调用 LLM")
         payload: dict[str, Any] = {
-            "model": self.model,
+            "model": model,
             "messages": messages,
             "temperature": self.temperature if temperature is None else temperature,
             "max_tokens": self.max_tokens if max_tokens is None else max_tokens,
@@ -86,7 +117,7 @@ class LLMClient(ABC):
 
         try:
             async with httpx.AsyncClient(timeout=self.timeout) as client:
-                resp = await client.post(self._chat_url(), headers=self._headers(), json=payload)
+                resp = await client.post(self._chat_url(base), headers=self._headers(key), json=payload)
                 resp.raise_for_status()
                 data = resp.json()
         except httpx.HTTPStatusError as exc:
@@ -96,6 +127,7 @@ class LLMClient(ABC):
         except httpx.HTTPError as exc:
             raise LLMError(f"LLM 网络错误: {exc}") from exc
 
+        await usage.record(normalize_usage(data.get("usage")), runtime="python", model=model)
         try:
             return data["choices"][0]["message"]["content"] or ""
         except (KeyError, IndexError, TypeError) as exc:
@@ -110,10 +142,11 @@ class LLMClient(ABC):
         max_tokens: Optional[int] = None,
     ) -> dict[str, Any]:
         """一轮对话补全，支持 OpenAI function calling；返回 assistant message（content / tool_calls）。"""
-        if not self.api_key:
+        base, key, model = self._target()
+        if not key:
             raise LLMError("未配置 API Key，无法调用 LLM")
         payload: dict[str, Any] = {
-            "model": self.model,
+            "model": model,
             "messages": messages,
             "temperature": self.temperature if temperature is None else temperature,
             "max_tokens": self.max_tokens if max_tokens is None else max_tokens,
@@ -124,7 +157,7 @@ class LLMClient(ABC):
             payload["tool_choice"] = "auto"
         try:
             async with httpx.AsyncClient(timeout=self.timeout) as client:
-                resp = await client.post(self._chat_url(), headers=self._headers(), json=payload)
+                resp = await client.post(self._chat_url(base), headers=self._headers(key), json=payload)
                 resp.raise_for_status()
                 data = resp.json()
         except httpx.HTTPStatusError as exc:
@@ -133,12 +166,14 @@ class LLMClient(ABC):
             raise LLMError(f"LLM 请求失败 {exc.response.status_code}: {body}") from exc
         except httpx.HTTPError as exc:
             raise LLMError(f"LLM 网络错误: {exc}") from exc
+        used = normalize_usage(data.get("usage"))
+        await usage.record(used, runtime="python", model=model)
         try:
             message = data["choices"][0]["message"]
         except (KeyError, IndexError, TypeError) as exc:
             raise LLMError(f"LLM 响应格式异常: {data}") from exc
         return {"role": "assistant", "content": message.get("content") or "",
-                "tool_calls": message.get("tool_calls") or []}
+                "tool_calls": message.get("tool_calls") or [], "usage": used}
 
     async def complete_json(
         self,
@@ -153,10 +188,11 @@ class LLMClient(ABC):
 
     async def stream(self, messages: list[dict[str, str]], **kwargs: Any) -> AsyncIterator[str]:
         """SSE 流式补全，逐段 yield 增量文本。"""
-        if not self.api_key:
+        base, key, model = self._target()
+        if not key:
             raise LLMError("未配置 API Key，无法调用 LLM")
         payload: dict[str, Any] = {
-            "model": self.model,
+            "model": model,
             "messages": messages,
             "temperature": self.temperature,
             "max_tokens": self.max_tokens,
@@ -166,7 +202,7 @@ class LLMClient(ABC):
         try:
             async with httpx.AsyncClient(timeout=self.timeout) as client:
                 async with client.stream(
-                    "POST", self._chat_url(), headers=self._headers(), json=payload
+                    "POST", self._chat_url(base), headers=self._headers(key), json=payload
                 ) as resp:
                     resp.raise_for_status()
                     async for line in resp.aiter_lines():

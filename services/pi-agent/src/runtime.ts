@@ -1,11 +1,15 @@
 /**
- * Runtime assembly: model + streamFn shared by every agent run.
+ * Runtime assembly: model registry + streamFn shared by every agent run.
  */
 import type { Config } from "./config.js";
-import { buildModels, getMainModel } from "./providers.js";
+import { ModelRegistry } from "./providers.js";
 import type { AgentRuntime } from "./agents.js";
 
 export function buildRuntime(config: Config): AgentRuntime {
-  const models = buildModels(config);
-  return { model: getMainModel(models, config), streamFn: models.streamSimple.bind(models) };
+  const registry = new ModelRegistry(config);
+  return {
+    model: registry.main,
+    resolve: (ref) => registry.resolve(ref),
+    streamFn: registry.models.streamSimple.bind(registry.models),
+  };
 }

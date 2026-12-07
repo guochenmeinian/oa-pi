@@ -12,7 +12,8 @@
 | `migrate_memory.py` | 旧四层大文档记忆迁移到事实平面 + 五个记忆平面 |
 | `wait_for_deps.py` | 启动前等待 MongoDB/Redis 就绪（Docker） |
 
-用法：
+在后端容器里执行：`make sh` 进入容器后运行下面的命令，或在仓库根目录用 `docker compose exec backend <命令>`。
+常用的已有 make 封装：`make seed`、`make ingest`、`make eval`、`make doctor`、`make data`、`make index`。
 
 ```bash
 python -m scripts.seed_company

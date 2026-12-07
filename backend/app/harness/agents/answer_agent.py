@@ -4,6 +4,7 @@ from __future__ import annotations
 import re
 from typing import Any, Optional
 
+from app.prompts import load_prompt
 from app.harness.base import Answer, Citation, Intent
 from app.llm.client import ChatMessage, LLMClient
 from app.utils.logging import get_logger
@@ -16,28 +17,9 @@ REFUSAL = re.compile(r"未找到明确规定|未找到可靠依据|no (?:clear|e
                      r"(?:could|did) not find (?:it|this|anything) in the handbook|"
                      r"(?:手册|制度)[^。\n]{0,12}(?:没有|没|未)(?:找到|查到|覆盖)", re.I)
 
-ANSWER_PROMPT = """You are the company's internal OA assistant. Answer the employee's question \
-using only the handbook passages below.
+ANSWER_PROMPT = load_prompt("answer/prompt")
 
-## Mandatory rules
-{rules}
-
-## Answer rules
-- Use only the passages. If they do not answer the question, reply exactly "根据现有制度文件未找到明确规定" \
-(or "No explicit policy found in the handbook" for English questions) and cite nothing.
-- When rules differ by country or legal entity, answer for the employee's country/entity from the profile; \
-if the passages do not cover it, say so.
-- Amounts, days and percentages must match the passages exactly.
-- After each key statement, cite the passage number like [Source 1].
-- Reply in the language of the question, concise, with a short list when helpful.
-
-## Passages
-{chunks}
-
-Question: {query}
-"""
-
-ANSWER_SYSTEM = "You answer employee policy questions strictly from the cited handbook passages."
+ANSWER_SYSTEM = load_prompt("answer/system")
 
 
 class AnswerAgent:

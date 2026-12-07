@@ -2,6 +2,7 @@
 from __future__ import annotations
 from typing import Optional
 
+from app.prompts import load_prompt
 from app.harness.base import Intent
 from app.llm.client import ChatMessage, LLMClient
 from app.storage.store import DataStore
@@ -10,18 +11,9 @@ from app.integrations.pi_runtime import PiAgentRuntimeClient
 
 logger = get_logger(__name__)
 
-REWRITE_PROMPT = """Rewrite an employee question into 1-3 search queries for the company handbook.
-The handbook is in English: every query must be English, standalone (resolve pronouns and follow-ups from the
-conversation memory) and use handbook vocabulary such as expense, reimbursement, per diem, parental leave, PTO.
+REWRITE_PROMPT = load_prompt("rewriter/prompt")
 
-Glossary: {glossary}
-
-Return JSON only: {{"queries": ["query1", "query2"]}}
-
-Question: {query}
-"""
-
-REWRITE_SYSTEM = "You turn employee questions into precise English handbook search queries and return strict JSON."
+REWRITE_SYSTEM = load_prompt("rewriter/system")
 
 
 class QueryRewriter:

@@ -3,9 +3,13 @@
 分别将目标部门 Deployment 固定为 1 和 20 副本，在相同环境、模型和数据集上执行：
 
 ```bash
-k6 run --summary-export one.json department-agent.js
-k6 run --summary-export twenty.json department-agent.js
-python3 compare_results.py one.json twenty.json
+cd loadtest
+# BASE_URL 指向部门 Agent 入口；INTERNAL_API_TOKEN 与 backend 一致
+docker run --rm -v "$PWD:/work" -w /work -e BASE_URL -e DEPT_ID -e INTERNAL_API_TOKEN \
+  grafana/k6 run --summary-export one.json department-agent.js
+docker run --rm -v "$PWD:/work" -w /work -e BASE_URL -e DEPT_ID -e INTERNAL_API_TOKEN \
+  grafana/k6 run --summary-export twenty.json department-agent.js
+docker run --rm -v "$PWD:/work" -w /work python:3.12-slim python compare_results.py one.json twenty.json
 ```
 
 通过标准：错误率低于 1%、P95 小于 8 秒，20 副本的有效吞吐至少达到 1 副本的 2 倍。

@@ -27,10 +27,11 @@ class UserContext:
         return self.is_admin or capability in self.capabilities
 
     def can_read_doc(self, acl: Optional[list[str]]) -> bool:
-        """文档 ACL：["all"] 或缺省为全员可见；否则需属于列出的部门之一。系统管理员可见全部。"""
+        """文档 ACL：["all"] 或缺省为全员可见；否则属于列出的部门之一，或具有列出的角色（role:manager）。
+        系统管理员可见全部。"""
         if not acl or "all" in acl or self.is_admin:
             return True
-        return self.dept_id in acl
+        return self.dept_id in acl or any(f"role:{r}" in acl for r in self.roles)
 
     def prompt_text(self) -> str:
         """注入 Rewrite / Answer 的用户画像：回答福利、假期等按地区不同的问题时使用。"""
@@ -63,8 +64,32 @@ async def build_user_context(store: DataStore, user: dict[str, Any]) -> UserCont
         setattr(ctx, key, emp.get(key) or getattr(ctx, key))
     ctx.direct_reports = list(emp.get("direct_reports") or [])
     ctx.roles = list(emp.get("roles") or [])
-    ctx.capabilities = list(emp.get("capabilities") or [])
+    ctx.capabilities = derive_capabilities(ctx.roles, list(emp.get("capabilities") or []))
+    if "approvals:inbox" not in ctx.capabilities and await store.find("systems", {"owner_emp_id": emp_id}, limit=1):
+        ctx.capabilities.append("approvals:inbox")  # 系统负责人要审批权限申请
     return ctx
+
+
+# 业务流程相关的能力按角色在运行时推导（见 docs/business-spec.md §2），数据文件里只存基础能力。
+APPROVER_ROLES = {"manager", "dept_head", "people_ops", "finance_ops", "legal", "security"}
+ROLE_EXTRA_CAPABILITIES: dict[str, list[str]] = {
+    "employee": ["requests:self"],
+    "manager": ["approvals:inbox", "budget:read", "access:review", "people:offboard"],
+    "dept_head": ["approvals:inbox", "budget:read"],
+    "people_ops": ["approvals:inbox", "people:offboard"],
+    "finance_ops": ["approvals:inbox", "budget:read"],
+    "legal": ["approvals:inbox"],
+    "security": ["approvals:inbox", "access:review"],
+}
+
+
+def derive_capabilities(roles: list[str], base: list[str]) -> list[str]:
+    caps = list(base)
+    for role in roles:
+        for cap in ROLE_EXTRA_CAPABILITIES.get(role, []):
+            if cap not in caps:
+                caps.append(cap)
+    return caps
 
 
 async def context_for_employee(store: DataStore, emp_id: str) -> UserContext:

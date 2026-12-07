@@ -73,8 +73,23 @@ async def ingest_rows(
 
     on_done(row, status, stats) 在每份文档结束后回调（status: ok | duplicate | fail），用于进度输出。
     """
-    stats = {"ok": 0, "duplicate": 0, "fail": 0, "chunks": 0}
+    stats = {"ok": 0, "duplicate": 0, "fail": 0, "chunks": 0, "acl_updated": 0}
     sem = asyncio.Semaphore(max(concurrency, 1))
+    existing: dict[str, dict[str, Any]] = {}
+
+    async def sync_acl(r: dict[str, Any]) -> None:
+        """已入库的文档：manifest 的 ACL 改了就同步到文档（不重新切片 / 向量化）。"""
+        if not existing:
+            for d in await container.store.list_documents():
+                sid = (d.get("source") or {}).get("source_id")
+                if sid and d.get("status") != "deleted":
+                    existing[sid] = d
+        doc = existing.get(r["source_id"])
+        acl = r.get("acl") or ["all"]
+        if doc is not None and (doc.get("acl") or ["all"]) != acl:
+            await container.store.update_document(doc["_id"], {"acl": acl})
+            doc["acl"] = acl
+            stats["acl_updated"] += 1
 
     async def one(r: dict[str, Any]) -> None:
         meta = {k: r.get(k) for k in ("title", "effective_date", "acl", "source_id", "source_url")}
@@ -91,6 +106,7 @@ async def ingest_rows(
             except DuplicateDocumentError:
                 status = "duplicate"
                 stats["duplicate"] += 1
+                await sync_acl(r)
             except Exception as exc:  # noqa: BLE001
                 status = "fail"
                 stats["fail"] += 1

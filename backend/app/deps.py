@@ -5,9 +5,12 @@ from typing import Optional
 from dataclasses import dataclass
 
 from app.auth import AuthService
+from app.llm import usage
+from app.oa.business import BusinessService
 from app.oa.hr_service import HRService
+from app.oa.workflow import Workflow
 from app.oa.tool_agent import ToolAgent
-from app.config import Settings, get_settings
+from app.config import Settings, chat_llm_configured, get_settings
 from app.harness.agents.answer_agent import AnswerAgent
 from app.harness.agents.dept_router import DeptRouter
 from app.harness.agents.feedback_agent import FeedbackAgent
@@ -101,6 +104,8 @@ class Container:
     job_queue: JobQueue
     hr: HRService
     tool_agent: ToolAgent
+    business: BusinessService
+    workflow: Workflow
 
 
 def build_container(settings: Optional[Settings] = None) -> Container:
@@ -108,6 +113,7 @@ def build_container(settings: Optional[Settings] = None) -> Container:
 
     mongo = MongoDB(settings)
     store = build_store(mongo)
+    usage.configure(store)  # 每次模型调用的 token 记到 llm_calls
     session_store = build_session_store(settings)
     job_queue = JobQueue(store, session_store, settings.async_stream_name)
 
@@ -145,7 +151,10 @@ def build_container(settings: Optional[Settings] = None) -> Container:
     episodic_memory = EpisodicMemory(
         store, settings.memory_event_retention_days, settings.memory_summary_retention_days
     )
-    user_semantic_memory = UserSemanticMemory(store, settings.memory_user_retention_days)
+    user_semantic_memory = UserSemanticMemory(
+        store, settings.memory_user_retention_days, llm=llm, embeddings=embeddings,
+        auto_extract=chat_llm_configured(settings) and not settings.dept_id,
+    )
     organization_memory = OrganizationMemory(store)
     indexer.organization_memory = organization_memory
     learning_memory = LearningMemory(store)
@@ -273,6 +282,8 @@ def build_container(settings: Optional[Settings] = None) -> Container:
         job_queue=job_queue,
         hr=hr,
         tool_agent=tool_agent,
+        business=BusinessService(store),
+        workflow=Workflow(store),
     )
     orchestrator.container = container  # 工具 handler 通过 container 访问 HR / 检索 / 存储
     loop_engine.container = container

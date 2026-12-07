@@ -6,6 +6,8 @@ import json
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 
+from app.harness import toolkit
+from app.llm import models
 from app.api.schemas import ApiResponse, ChatRequest
 from app.api.deps import require_user, require_user_context
 from app.oa.context import UserContext
@@ -13,6 +15,7 @@ from app.utils.logging import get_logger
 
 logger = get_logger(__name__)
 router = APIRouter(prefix="/chat", tags=["chat"])
+EVAL_SESSION_PREFIX = "eval-"
 
 
 async def _assert_session_owner(container, session_id: str, user_id: str, *, require_exists: bool = False) -> None:
@@ -27,10 +30,22 @@ async def _assert_session_owner(container, session_id: str, user_id: str, *, req
         raise HTTPException(status_code=404, detail="会话不存在")
 
 
+VARIANT_KEYS = {"tool_mode": {"progressive", "fixed"}, "prompt_layout": {"default", "cache"}}
+
+
+def _apply_options(req: ChatRequest, settings) -> None:
+    """本次请求的模型（输入框右下角选的；未知或没配置的模型回到默认）和实验变体（只对评测会话生效）。"""
+    models.CURRENT.set(models.find(settings, req.model) or models.default_model(settings))
+    if not req.variant or not (req.session_id or "").startswith(EVAL_SESSION_PREFIX):
+        return
+    toolkit.AGENT_VARIANT.set({k: v for k, v in req.variant.items() if v in VARIANT_KEYS.get(k, set())})
+
+
 @router.post("", response_model=ApiResponse)
 async def chat(req: ChatRequest, request: Request, ctx: UserContext = Depends(require_user_context)):
     container = request.app.state.container
     await _assert_session_owner(container, req.session_id or "", ctx.user_id)
+    _apply_options(req, container.settings)
     result = await container.orchestrator.answer(
         query=req.query,
         session_id=req.session_id or "",
@@ -45,8 +60,10 @@ async def chat(req: ChatRequest, request: Request, ctx: UserContext = Depends(re
 async def chat_stream(req: ChatRequest, request: Request, ctx: UserContext = Depends(require_user_context)):
     container = request.app.state.container
     await _assert_session_owner(container, req.session_id or "", ctx.user_id)
+    _apply_options(req, container.settings)
 
     async def event_stream():
+        _apply_options(req, container.settings)  # 流式响应在另一个上下文里迭代，这里再设一次
         try:
             async for event in container.orchestrator.answer_events(
                 req.query, session_id=req.session_id or "", user_id=ctx.user_id, dept_ids=req.dept_ids, user_ctx=ctx,
@@ -96,7 +113,9 @@ async def _history_from_events(container, session_id: str, user_id: str) -> list
 async def list_sessions(request: Request, user: dict = Depends(require_user)):
     """列出某用户的历史会话（按最近活跃时间倒序），供前端“最近”边栏使用。"""
     container = request.app.state.container
-    summaries = await container.store.find("conversation_summaries", {"user_id": user["id"]})
+    # 评测脚本（scripts/evaluate_agent.py）以员工身份提问，会话 id 以 eval- 开头，不出现在员工的历史里
+    summaries = [s for s in await container.store.find("conversation_summaries", {"user_id": user["id"]})
+                 if not str(s.get("session_id", "")).startswith(EVAL_SESSION_PREFIX)]
     if summaries:
         def _session_title(summary: dict) -> str:
             raw = (summary.get("summary") or "新对话").split(" | ", 1)[0].strip()
@@ -116,7 +135,7 @@ async def list_sessions(request: Request, user: dict = Depends(require_user)):
     groups: dict[str, dict] = {}
     for t in traces:
         sid = t.get("session_id") or ""
-        if not sid:
+        if not sid or sid.startswith(EVAL_SESSION_PREFIX):
             continue
         g = groups.setdefault(
             sid,
@@ -145,6 +164,21 @@ async def history(session_id: str, request: Request, user: dict = Depends(requir
     return ApiResponse(data=messages)
 
 
+@router.get("/{session_id}/transcript", response_model=ApiResponse)
+async def transcript(session_id: str, request: Request, user: dict = Depends(require_user)):
+    """会话完整记录：每一问的系统提示、输入消息、模型逐轮看到的消息（工具调用与返回）和 token 用量。"""
+    container = request.app.state.container
+    await _assert_session_owner(container, session_id, user["id"], require_exists=True)
+    rows = await container.store.find("run_logs", {"session_id": session_id, "user_id": user["id"]})
+    rows.sort(key=lambda r: str(r.get("created_at", "")))
+    total = {"prompt": 0, "cache_read": 0, "output": 0, "calls": 0}
+    for r in rows:
+        for k in total:
+            total[k] += int((r.get("usage_summary") or {}).get(k) or 0)
+    total["hit_rate"] = round(total["cache_read"] / total["prompt"], 3) if total["prompt"] else None
+    return ApiResponse(data={"session_id": session_id, "turns": rows, "usage": total})
+
+
 @router.delete("/{session_id}", response_model=ApiResponse)
 async def clear_session(session_id: str, request: Request, user: dict = Depends(require_user)):
     container = request.app.state.container
@@ -154,4 +188,6 @@ async def clear_session(session_id: str, request: Request, user: dict = Depends(
     # 同步删除该会话的持久 trace，使其从“最近”历史列表中移除
     for t in await container.store.find("traces", {"session_id": session_id}):
         await container.store.delete("traces", t["_id"])
+    for t in await container.store.find("run_logs", {"session_id": session_id}):
+        await container.store.delete("run_logs", t["_id"])
     return ApiResponse(data={"cleared": session_id})

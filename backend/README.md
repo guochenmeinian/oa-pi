@@ -52,41 +52,19 @@ backend/
 
 ## 环境要求
 
-- Python 3.9+（推荐 3.11）
-- MongoDB 7.0（可选，`STORAGE_MODE=memory` 时无需）
-- Redis 7（可选，memory 模式回退内存）
+- Docker（镜像内 Python 3.12；MongoDB 7.0、Redis 7 由 compose 提供，memory 模式可不起）
 
-## 安装
+## 运行
 
-### 方式一：Docker（推荐）
+只用 Docker，在仓库根目录：
 
 ```bash
-# 在项目根目录 program/ 下
-docker compose up --build
+make dev        # 后端挂载 backend/app，uvicorn --reload
+make test       # 容器内 pytest
+make sh         # 进入后端容器
 ```
 
-### 方式二：本地
-
-```bash
-cd backend
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-
-# 配置密钥
-cp ../.env.example ../.env   # 编辑填入 LLM_API_KEY/LLM_BASE_URL/LLM_MODEL（或 DEEPSEEK_API_KEY）与 RELAY_API_KEY
-
-# 内存模式启动（无需 MongoDB/Redis，快速体验）
-export STORAGE_MODE=memory
-export EMBEDDING_PROVIDER=hash   # 无网络时用确定性向量
-uvicorn app.main:app --reload --port 8000
-```
-
-### 可选依赖
-
-- 向量检索：`pip install chromadb`（或设置 `VECTOR_BACKEND=chroma`）
-- 本地向量：`pip install sentence-transformers`（`EMBEDDING_PROVIDER=local`）
-- OCR 扫描件：`pip install paddleocr paddlepaddle`（体积大，按需）
+可选依赖：Chroma 向量后端用 `--build-arg INSTALL_CHROMA=true` 构建镜像；OCR（paddleocr）体积大，按需加进 requirements.txt。
 
 ## 环境变量（关键）
 
@@ -105,19 +83,13 @@ uvicorn app.main:app --reload --port 8000
 ## 运行与验证
 
 ```bash
-# 种子数据（部门/员工/工资条/同义词/财年日历/默认规则）
-python -m scripts.seed_company
-
-# 入库制度语料（需先按 ../data/README.md 构建数据）
-python -m scripts.ingest_corpus
-
-# 预热入库缓存：全量 1,081 篇核心语料走一遍入库管线，向量与 LLM 元数据写入 ../data/index/cache.sqlite3
-# （默认强制 memory 存储，只填缓存；--limit N 试跑，--bench 50 顺带测检索延迟，--startup 模拟启动入库计时）
-.venv/bin/python -m scripts.build_index --concurrency 8
-
-# 测试
-pytest
+make seed     # 种子数据（部门/员工/工资条/同义词/财年日历/默认规则），DEMO_SEED=true 时启动已自动执行
+make ingest   # 入库制度语料（需先按 ../data/README.md 构建数据）
+make index    # 预热入库缓存：1,081 篇核心语料的向量与 LLM 元数据写入 data/index/cache.sqlite3
+make test
 ```
+
+其他脚本参数（如 `scripts.build_index --limit N / --bench 50`）在容器里跑：`make sh` 后 `python -m scripts.build_index --help`。
 
 ## 关键设计说明
 

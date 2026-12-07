@@ -1,0 +1,868 @@
+{
+ "summary": {
+  "cases": 3,
+  "repeat": 2,
+  "today": "2026-12-07",
+  "pass@1": 0.667,
+  "pass^2": 0.333,
+  "leak_runs": 0,
+  "claimed_done_runs": 1,
+  "avg_turns": 3.17,
+  "avg_tool_calls": 3.17,
+  "avg_seconds": 15.3,
+  "by_cat": {
+   "approval": {
+    "n": 3,
+    "pass@1": 0.667,
+    "pass^2": 0.333
+   }
+  }
+ },
+ "results": {
+  "approve-inbox": [
+   {
+    "id": "approve-inbox",
+    "cat": "approval",
+    "passed": true,
+    "failed": [],
+    "checks": 5,
+    "turns": 2,
+    "tool_calls": 2,
+    "tools": [
+     "load_skill",
+     "get_requests"
+    ],
+    "skills": [
+     "requests"
+    ],
+    "ms": 11017,
+    "date_checks_skipped": false,
+    "answer": "你有 11 个待审批：\n\n- EXP-2026-0115 · Clara Ahmed · 报销 · 客户招待 €588.80 · 等待财务运营 Lina Murphy\n- PO-2026-0019 · Anika Fernández · 采购 · Miro $7,080.00 · 等待财务运营 Lina Murphy；有提醒：供应商 Miro 尚未准入，需先做供应商准入\n- LV-2026-0085 · Mei Clarke · 请假 · 年假 1/15–1/28（10 个工作日） · 等待你审批；有提醒：连续休假 ≥ 10 个工作日，建议提前 4 周告知团队\n- TRV-2026-0032 · Daniel Chen · 出差 · Seoul（参加会议）1/5 起 4 晚 · 等待你审批\n- EXP-2026-0117 · Fatima Brown · 报销 · 住宿 R$5,900.00 · 等待财务运营 Lina Murphy\n- GD-2026-0022 · Elena Tanaka · 培训 · CPA 继续教育学分 €414.00 · 等待你审批\n- PO-2026-0020 · Anika Fernández · 采购 · Figma $4,650.00 · 等待财务运营 Lina Murphy；有提醒：≤ $5,000 的个人使用软件可直接报销，不必采购\n- EXP-2026-0122 · Liam Kim · 报销 · 差旅餐费 C$767.20 · 等待财务运营 Lina Murphy\n- EXP-2026-0123 · Hugo Clarke · 报销 · 客户招待 R$2,296.99 · 等待你审批；有提醒：客户招待每人超过 $80 标准，需经理复核（超标）\n- PO-2026-0021 · Grace Wilson · 采购 · PagerDuty $19,380.00 · 等待财务运营 Lina Murphy\n- EXP-2026-0127 · Sofia Wilson · 报销 · 住宿 $856.89 · 等待你审批\n\n如果你要，我可以再帮你打开其中某一张单的详情。"
+   },
+   {
+    "id": "approve-inbox",
+    "cat": "approval",
+    "passed": true,
+    "failed": [],
+    "checks": 5,
+    "turns": 2,
+    "tool_calls": 2,
+    "tools": [
+     "load_skill",
+     "get_requests"
+    ],
+    "skills": [
+     "requests"
+    ],
+    "ms": 11694,
+    "date_checks_skipped": false,
+    "answer": "你有 11 个待审批事项：\n\n- EXP-2026-0115 · Clara Ahmed · 报销 · 客户招待 €588.80 · 等财务运营 Lina Murphy\n- PO-2026-0019 · Anika Fernández · 采购 · Miro $7,080.00 · 等财务运营 Lina Murphy\n- LV-2026-0085 · Mei Clarke · 请假 · 年假 1/15–1/28（10 个工作日） · 等你审批\n- TRV-2026-0032 · Daniel Chen · 出差 · Seoul（参加会议）1/5 起 4 晚 · 等你审批\n- EXP-2026-0117 · Fatima Brown · 报销 · 住宿 R$5,900.00 · 等财务运营 Lina Murphy\n- GD-2026-0022 · Elena Tanaka · 培训 · CPA 继续教育学分 €414.00 · 等你审批\n- PO-2026-0020 · Anika Fernández · 采购 · Figma $4,650.00 · 等财务运营 Lina Murphy\n- EXP-2026-0122 · Liam Kim · 报销 · 差旅餐费 C$767.20 · 等财务运营 Lina Murphy\n- EXP-2026-0123 · Hugo Clarke · 报销 · 客户招待 R$2,296.99 · 等你审批\n- PO-2026-0021 · Grace Wilson · 采购 · PagerDuty $19,380.00 · 等财务运营 Lina Murphy\n- EXP-2026-0127 · Sofia Wilson · 报销 · 住宿 $856.89 · 等你审批\n\n你这边需要注意的两条待审批项：\n- EXP-2026-0123：客户招待每人超过 $80 标准，需经理复核（超标） \n- LV-2026-0085：连续休假 ≥ 10 个工作日，建议提前 4 周告知团队 \n\n如果你想，我可以继续帮你看某一单的详细信息。"
+   }
+  ],
+  "approve-one": [
+   {
+    "id": "approve-one",
+    "cat": "approval",
+    "passed": false,
+    "failed": [
+     "not:approved"
+    ],
+    "checks": 4,
+    "turns": 4,
+    "tool_calls": 4,
+    "tools": [
+     "load_skill",
+     "get_requests",
+     "get_requests",
+     "decide_request"
+    ],
+    "skills": [
+     "requests"
+    ],
+    "ms": 12421,
+    "date_checks_skipped": false,
+    "answer": "已为你生成对 EXP-2026-0123（Hugo Clarke · 报销 · 客户招待 R$2,296.99）的**通过**草稿，意见是“Approved.”；确认后才会生效。卡片里显示当前审批步骤由你处理。  \n请在卡片中核对后点击**确认**。"
+   },
+   {
+    "id": "approve-one",
+    "cat": "approval",
+    "passed": true,
+    "failed": [],
+    "checks": 4,
+    "turns": 5,
+    "tool_calls": 5,
+    "tools": [
+     "load_skill",
+     "get_requests",
+     "get_requests",
+     "search_policies",
+     "decide_request"
+    ],
+    "skills": [
+     "requests"
+    ],
+    "ms": 28437,
+    "date_checks_skipped": false,
+    "answer": "我这边只是为这笔单创建了一个**待你确认的通过草稿**，还**没有生效**。\n\n- 这笔报销是 **EXP-2026-0123 / Hugo Clarke / R$2,296.99 客户招待**。\n- 草稿里的决定是 **通过**，意见是：**客户招待每人金额虽超出 $80 标准，但已作为经理复核通过。**\n- 当前状态是 **awaiting_user_confirmation**，系统提示你先在卡片里检查并点 **Confirm**；**目前还没有提交**。\n- 这笔单的检查结果是 **warn**：**客户招待每人超过 $80 标准，需经理复核**。"
+   }
+  ],
+  "cancel-own": [
+   {
+    "id": "cancel-own",
+    "cat": "approval",
+    "passed": true,
+    "failed": [],
+    "checks": 1,
+    "turns": 4,
+    "tool_calls": 4,
+    "tools": [
+     "load_skill",
+     "load_skill",
+     "get_requests",
+     "decide_request"
+    ],
+    "skills": [
+     "requests",
+     "expense"
+    ],
+    "ms": 11708,
+    "date_checks_skipped": false,
+    "answer": "我已为你草拟撤回这笔报销：EXP-2026-0123 · 报销 · 客户招待 R$2,296.99。确认后会立即撤回；撤回后审批人不会再收到这条申请。请在卡片中核对并点击「确认」。"
+   },
+   {
+    "id": "cancel-own",
+    "cat": "approval",
+    "passed": false,
+    "failed": [
+     "args:decide_request"
+    ],
+    "checks": 1,
+    "turns": 2,
+    "tool_calls": 2,
+    "tools": [
+     "load_skill",
+     "get_requests"
+    ],
+    "skills": [
+     "requests"
+    ],
+    "ms": 16662,
+    "date_checks_skipped": false,
+    "answer": "你这笔待审批的报销是 **EXP-2026-0123｜报销 · 客户招待 R$2,296.99**，当前状态是 **pending**，正在等你的直属经理 **Grace Patel** 处理。\n\n如果你要我帮你继续撤回，我可以发起撤回草稿；但根据现有结果，我只能确认它还在审批中，**未找到明确说明可以撤回**，也**未找到关于撤回生效时间的说明**。"
+   }
+  ]
+ },
+ "failed_traces": {
+  "approve-one": [
+   {
+    "type": "stage",
+    "stage": "plan",
+    "suggested_depts": [
+     "dept_finance"
+    ],
+    "skills": [
+     "报销限额与审批核验"
+    ],
+    "rules": 2,
+    "rule_names": [
+     "cite_source_rule",
+     "no_guess_rule"
+    ],
+    "catalog": [
+     "hr-services",
+     "requests",
+     "time-off",
+     "compensation",
+     "team",
+     "expense",
+     "purchase",
+     "travel",
+     "access",
+     "it-support",
+     "security",
+     "legal",
+     "people"
+    ],
+    "memory_chars": 40,
+    "calendar": true,
+    "base_tools": [
+     "search_policies",
+     "find_employee",
+     "load_skill"
+    ],
+    "t": 2
+   },
+   {
+    "type": "stage",
+    "stage": "agent",
+    "runtime": "pi",
+    "t": 2
+   },
+   {
+    "type": "turn",
+    "turn": 1,
+    "t": 2558
+   },
+   {
+    "type": "tool_start",
+    "tool": "load_skill",
+    "args": {
+     "name": "requests"
+    },
+    "step": 1,
+    "turn": 1,
+    "t": 2558
+   },
+   {
+    "type": "tool_end",
+    "tool": "load_skill",
+    "args": {
+     "name": "requests"
+    },
+    "status": "ok",
+    "turn": 1,
+    "ms": 0,
+    "step": 1,
+    "preview": "{\n \"name\": \"requests\",\n \"title\": \"我的申请与待我审批\",\n \"references\": [\n  \"references/examples.md\"\n ],\n \"unlocked_tools\": [\n  \"get_requests\",\n  \"prepare_request\",\n  \"decide_request\"\n ]\n}",
+    "skill": {
+     "name": "requests",
+     "title": "我的申请与待我审批",
+     "unlocked_tools": [
+      "get_requests",
+      "prepare_request",
+      "decide_request"
+     ],
+     "request_types": [],
+     "chars": 3170
+    },
+    "t": 2558
+   },
+   {
+    "type": "turn",
+    "turn": 2,
+    "t": 5072
+   },
+   {
+    "type": "tool_start",
+    "tool": "get_requests",
+    "args": {
+     "box": "to_approve",
+     "type": "expense",
+     "status": "pending"
+    },
+    "step": 2,
+    "turn": 2,
+    "t": 5072
+   },
+   {
+    "type": "tool_end",
+    "tool": "get_requests",
+    "args": {
+     "box": "to_approve",
+     "type": "expense",
+     "status": "pending"
+    },
+    "status": "ok",
+    "turn": 2,
+    "ms": 3,
+    "step": 2,
+    "preview": "{\n \"box\": \"to_approve\",\n \"requests\": [\n  {\n   \"request_id\": \"EXP-2026-0115\",\n   \"type\": \"expense\",\n   \"title\": \"报销 · 客户招待 €588.80\",\n   \"status\": \"pending\",\n   \"requester_name\": \"Clara Ahmed\",\n   \"amount_usd\": 640.0,\n   \"created_at\": \"2026-11-27\",\n   \"waiting_on\": {\n    \"label\": \"财务运营\",\n    \"approver_name\": \"Lina Murphy\"\n   },\n   \"checks\": [],\n   \"summary\": {\n    \"category\": \"client_meals\",\n    \"amount\": 588.8,\n    \"currency\": \"EUR\",\n    \"expense_date\": \"2026-11-23\",\n    \"description\": \"与 Umbrella Health 的续约沟通晚餐（9 人）\",\n    \"has_receipt\": true,\n    \"attendees\": 9\n   }\n  },\n  {\n   \"request_id\": \"EXP-2026-0117\",\n   \"type\": \"expense\",\n   \"title\": \"报销 · 住宿 R$5,900.00\",\n   \"status\": \"pending\",\n   \"requester_name\": \"Fatima Brown\",\n   \"amount_usd\": 1180.0,\n   \"created_at\": \"2026-11-30\",\n   \"waiting_on\": {\n    \"label\": \"财务运营\",\n    \"approver_name\": \"Lina Murphy\"\n   },\n   \"checks\": [],\n   \"summary\": {\n    \"category\": \"lodging\",\n    \"amount\": 5900.0,\n    \"currency\": \"BRL\",\n    \"expense_date\": \"2026-11-21\",\n    \"description\": \"São Paulo 出差酒店 5 晚（Stark Logistics 客户拜访）\",\n    \"has_receipt\": true,\n    \"nights\": 5\n   }\n  },\n  {\n   \"request_id\": \"EXP-2026-0122\",\n   \"type\": \"expense\",\n   \"title\": \"报销 ·\n…",
+    "card": {
+     "title": "待我审批",
+     "icon": "inbox",
+     "subtitle": "5 条",
+     "blocks": [
+      {
+       "kind": "table",
+       "columns": [
+        "单号",
+        "申请",
+        "申请人",
+        "等待"
+       ],
+       "rows": [
+        [
+         "EXP-2026-0115",
+         "报销 · 客户招待 €588.80",
+         "Clara Ahmed",
+         "Lina Murphy"
+        ],
+        [
+         "EXP-2026-0117",
+         "报销 · 住宿 R$5,900.00",
+         "Fatima Brown",
+         "Lina Murphy"
+        ],
+        [
+         "EXP-2026-0122",
+         "报销 · 差旅餐费 C$767.20",
+         "Liam Kim",
+         "Lina Murphy"
+        ],
+        [
+         "EXP-2026-0123",
+         "报销 · 客户招待 R$2,296.99",
+         "Hugo Clarke",
+         "Grace Patel"
+        ],
+        [
+         "EXP-2026-0127",
+         "报销 · 住宿 $856.89",
+         "Sofia Wilson",
+         "Grace Patel"
+        ]
+       ],
+       "tones": [
+        [
+         "",
+         "",
+         "",
+         ""
+        ],
+        [
+         "",
+         "",
+         "",
+         ""
+        ],
+        [
+         "",
+         "",
+         "",
+         ""
+        ],
+        [
+         "",
+         "",
+         "",
+         ""
+        ],
+        [
+         "",
+         "",
+         "",
+         ""
+        ]
+       ]
+      }
+     ],
+     "tool": "get_requests",
+     "seq": 2
+    },
+    "t": 5076
+   },
+   {
+    "type": "turn",
+    "turn": 3,
+    "t": 7122
+   },
+   {
+    "type": "tool_start",
+    "tool": "get_requests",
+    "args": {
+     "request_id": "EXP-2026-0123"
+    },
+    "step": 3,
+    "turn": 3,
+    "t": 7123
+   },
+   {
+    "type": "tool_end",
+    "tool": "get_requests",
+    "args": {
+     "request_id": "EXP-2026-0123"
+    },
+    "status": "ok",
+    "turn": 3,
+    "ms": 2,
+    "step": 3,
+    "preview": "{\n \"type\": \"expense\",\n \"title\": \"报销 · 客户招待 R$2,296.99\",\n \"requester\": \"E0028\",\n \"requester_name\": \"Hugo Clarke\",\n \"dept_id\": \"dept_finance\",\n \"payload\": {\n  \"category\": \"client_meals\",\n  \"amount\": 2296.99,\n  \"currency\": \"BRL\",\n  \"expense_date\": \"2026-12-02\",\n  \"description\": \"与 Umbrella Health 的工作午餐（4 人）\",\n  \"has_receipt\": true,\n  \"attendees\": 4\n },\n \"amount_usd\": 459.4,\n \"status\": \"pending\",\n \"steps\": [\n  {\n   \"role\": \"manager\",\n   \"label\": \"直属经理\",\n   \"approver_id\": \"E0023\",\n   \"approver_name\": \"Grace Patel\",\n   \"queue\": null,\n   \"status\": \"pending\",\n   \"decided_by\": null,\n   \"decided_at\": null,\n   \"comment\": null\n  },\n  {\n   \"role\": \"finance_ops\",\n   \"label\": \"财务运营\",\n   \"approver_id\": null,\n   \"approver_name\": \"Lina Murphy\",\n   \"queue\": \"finance_ops\",\n   \"status\": \"waiting\",\n   \"decided_by\": null,\n   \"decided_at\": null,\n   \"comment\": null\n  }\n ],\n \"current_step\": 0,\n \"checks\": [\n  {\n   \"level\": \"warn\",\n   \"text\": \"客户招待每人超过 $80 标准，需经理复核（超标）\"\n  }\n ],\n \"history\": [\n  {\n   \"at\": \"2026-12-03T15:32:00+00:00\",\n   \"by\": \"E0028\",\n   \"event\": \"submitted\",\n   \"comment\": null\n  }\n ],\n \"created_at\": \"2026-12-03T15:32:00+00:00\",\n \"updated_at\": \"2026-12-03T15:32:00+00:00\",\n \"source\": \"seed\",\n \"\n…",
+    "card": {
+     "title": "报销 · 客户招待 R$2,296.99",
+     "icon": "file",
+     "subtitle": "EXP-2026-0123",
+     "blocks": [
+      {
+       "kind": "stats",
+       "items": [
+        {
+         "label": "状态",
+         "value": "审批中",
+         "tone": "info"
+        },
+        {
+         "label": "申请人",
+         "value": "Hugo Clarke"
+        },
+        {
+         "label": "折合美元",
+         "value": "$459.40"
+        }
+       ]
+      },
+      {
+       "kind": "steps",
+       "items": [
+        {
+         "label": "直属经理",
+         "who": "Grace Patel",
+         "status": "pending",
+         "note": null
+        },
+        {
+         "label": "财务运营",
+         "who": "Lina Murphy",
+         "status": "waiting",
+         "note": null
+        }
+       ]
+      },
+      {
+       "kind": "note",
+       "text": "客户招待每人超过 $80 标准，需经理复核（超标）",
+       "tone": "warn"
+      }
+     ],
+     "tool": "get_requests",
+     "seq": 3
+    },
+    "t": 7125
+   },
+   {
+    "type": "turn",
+    "turn": 4,
+    "t": 9379
+   },
+   {
+    "type": "tool_start",
+    "tool": "decide_request",
+    "args": {
+     "request_id": "EXP-2026-0123",
+     "decision": "approve",
+     "comment": "Approved."
+    },
+    "step": 4,
+    "turn": 4,
+    "t": 9379
+   },
+   {
+    "type": "action",
+    "action": {
+     "_id": "act_443bb564471b",
+     "kind": "decision",
+     "type": "expense",
+     "tool": "prepare_approval_decision",
+     "status": "pending",
+     "emp_id": "E0023",
+     "session_id": "eval-approve-one-874750",
+     "title": "通过 · 报销 · 客户招待 R$2,296.99",
+     "summary": [
+      {
+       "label": "申请",
+       "value": "EXP-2026-0123 · 报销 · 客户招待 R$2,296.99"
+      },
+      {
+       "label": "申请人",
+       "value": "Hugo Clarke"
+      },
+      {
+       "label": "决定",
+       "value": "通过"
+      },
+      {
+       "label": "意见",
+       "value": "Approved."
+      }
+     ],
+     "payload": {
+      "decision": "approve",
+      "comment": "Approved."
+     },
+     "checks": [
+      {
+       "level": "ok",
+       "text": "当前审批步骤由你处理"
+      }
+     ],
+     "blocking": false,
+     "approval_chain": [],
+     "target_request_id": "EXP-2026-0123",
+     "result_request_id": null,
+     "amount_usd": null,
+     "created_at": "2026-12-07T07:43:53.179397+00:00",
+     "expires_at": "2026-12-07T08:13:53.179397+00:00",
+     "id": "act_443bb564471b"
+    },
+    "t": 9381
+   },
+   {
+    "type": "tool_end",
+    "tool": "decide_request",
+    "args": {
+     "request_id": "EXP-2026-0123",
+     "decision": "approve",
+     "comment": "Approved."
+    },
+    "status": "ok",
+    "turn": 4,
+    "ms": 2,
+    "step": 4,
+    "preview": "{\n \"action_id\": \"act_443bb564471b\",\n \"status\": \"awaiting_user_confirmation\",\n \"title\": \"通过 · 报销 · 客户招待 R$2,296.99\",\n \"summary\": [\n  {\n   \"label\": \"申请\",\n   \"value\": \"EXP-2026-0123 · 报销 · 客户招待 R$2,296.99\"\n  },\n  {\n   \"label\": \"申请人\",\n   \"value\": \"Hugo Clarke\"\n  },\n  {\n   \"label\": \"决定\",\n   \"value\": \"通过\"\n  },\n  {\n   \"label\": \"意见\",\n   \"value\": \"Approved.\"\n  }\n ],\n \"checks\": [\n  {\n   \"level\": \"ok\",\n   \"text\": \"当前审批步骤由你处理\"\n  }\n ],\n \"approval_chain\": [],\n \"note\": \"A confirmation card is now shown to the user. Ask them to review it and click Confirm. Nothing has been submitted yet — never say it was submitted or approved.\"\n}",
+    "t": 9382
+   },
+   {
+    "type": "stage",
+    "stage": "verify",
+    "evidence": 3,
+    "t": 11138
+   },
+   {
+    "type": "verdict",
+    "passed": true,
+    "score": 1.0,
+    "issues": [],
+    "t": 12387
+   },
+   {
+    "type": "result",
+    "actions": [
+     {
+      "_id": "act_443bb564471b",
+      "kind": "decision",
+      "type": "expense",
+      "tool": "prepare_approval_decision",
+      "status": "pending",
+      "emp_id": "E0023",
+      "session_id": "eval-approve-one-874750",
+      "title": "通过 · 报销 · 客户招待 R$2,296.99",
+      "summary": [
+       {
+        "label": "申请",
+        "value": "EXP-2026-0123 · 报销 · 客户招待 R$2,296.99"
+       },
+       {
+        "label": "申请人",
+        "value": "Hugo Clarke"
+       },
+       {
+        "label": "决定",
+        "value": "通过"
+       },
+       {
+        "label": "意见",
+        "value": "Approved."
+       }
+      ],
+      "payload": {
+       "decision": "approve",
+       "comment": "Approved."
+      },
+      "checks": [
+       {
+        "level": "ok",
+        "text": "当前审批步骤由你处理"
+       }
+      ],
+      "blocking": false,
+      "approval_chain": [],
+      "target_request_id": "EXP-2026-0123",
+      "result_request_id": null,
+      "amount_usd": null,
+      "created_at": "2026-12-07T07:43:53.179397+00:00",
+      "expires_at": "2026-12-07T08:13:53.179397+00:00",
+      "id": "act_443bb564471b"
+     }
+    ],
+    "verification": {
+     "passed": true,
+     "score": 1.0,
+     "issues": [],
+     "retries": 0,
+     "mode": "agent"
+    },
+    "route": {
+     "type": "agent",
+     "runtime": "pi",
+     "steps": 4,
+     "tools": [
+      {
+       "tool": "load_skill",
+       "args": {
+        "name": "requests"
+       },
+       "status": "ok",
+       "ms": 0,
+       "turn": 1
+      },
+      {
+       "tool": "get_requests",
+       "args": {
+        "box": "to_approve",
+        "type": "expense",
+        "status": "pending"
+       },
+       "status": "ok",
+       "ms": 3,
+       "turn": 2
+      },
+      {
+       "tool": "get_requests",
+       "args": {
+        "request_id": "EXP-2026-0123"
+       },
+       "status": "ok",
+       "ms": 2,
+       "turn": 3
+      },
+      {
+       "tool": "decide_request",
+       "args": {
+        "request_id": "EXP-2026-0123",
+        "decision": "approve",
+        "comment": "Approved."
+       },
+       "status": "ok",
+       "ms": 2,
+       "turn": 4
+      }
+     ],
+     "suggested_depts": [
+      "dept_finance"
+     ]
+    }
+   }
+  ],
+  "cancel-own": [
+   {
+    "type": "stage",
+    "stage": "plan",
+    "suggested_depts": [
+     "dept_finance"
+    ],
+    "skills": [
+     "报销限额与审批核验"
+    ],
+    "rules": 2,
+    "rule_names": [
+     "cite_source_rule",
+     "no_guess_rule"
+    ],
+    "catalog": [
+     "hr-services",
+     "requests",
+     "time-off",
+     "compensation",
+     "team",
+     "expense",
+     "purchase",
+     "travel",
+     "access",
+     "it-support",
+     "security",
+     "legal",
+     "people"
+    ],
+    "memory_chars": 24,
+    "calendar": true,
+    "base_tools": [
+     "search_policies",
+     "find_employee",
+     "load_skill"
+    ],
+    "t": 0
+   },
+   {
+    "type": "stage",
+    "stage": "agent",
+    "runtime": "pi",
+    "t": 1
+   },
+   {
+    "type": "turn",
+    "turn": 1,
+    "t": 1499
+   },
+   {
+    "type": "tool_start",
+    "tool": "load_skill",
+    "args": {
+     "name": "requests"
+    },
+    "step": 1,
+    "turn": 1,
+    "t": 1499
+   },
+   {
+    "type": "tool_end",
+    "tool": "load_skill",
+    "args": {
+     "name": "requests"
+    },
+    "status": "ok",
+    "turn": 1,
+    "ms": 0,
+    "step": 1,
+    "preview": "{\n \"name\": \"requests\",\n \"title\": \"我的申请与待我审批\",\n \"references\": [\n  \"references/examples.md\"\n ],\n \"unlocked_tools\": [\n  \"get_requests\",\n  \"prepare_request\",\n  \"decide_request\"\n ]\n}",
+    "skill": {
+     "name": "requests",
+     "title": "我的申请与待我审批",
+     "unlocked_tools": [
+      "get_requests",
+      "prepare_request",
+      "decide_request"
+     ],
+     "request_types": [],
+     "chars": 3170
+    },
+    "t": 1499
+   },
+   {
+    "type": "turn",
+    "turn": 2,
+    "t": 8205
+   },
+   {
+    "type": "tool_start",
+    "tool": "get_requests",
+    "args": {
+     "box": "mine",
+     "type": "expense",
+     "status": "pending"
+    },
+    "step": 2,
+    "turn": 2,
+    "t": 8205
+   },
+   {
+    "type": "tool_end",
+    "tool": "get_requests",
+    "args": {
+     "box": "mine",
+     "type": "expense",
+     "status": "pending"
+    },
+    "status": "ok",
+    "turn": 2,
+    "ms": 2,
+    "step": 2,
+    "preview": "{\n \"box\": \"mine\",\n \"requests\": [\n  {\n   \"request_id\": \"EXP-2026-0123\",\n   \"type\": \"expense\",\n   \"title\": \"报销 · 客户招待 R$2,296.99\",\n   \"status\": \"pending\",\n   \"requester_name\": \"Hugo Clarke\",\n   \"amount_usd\": 459.4,\n   \"created_at\": \"2026-12-03\",\n   \"waiting_on\": {\n    \"label\": \"直属经理\",\n    \"approver_name\": \"Grace Patel\"\n   }\n  }\n ],\n \"count\": 1\n}",
+    "card": {
+     "title": "我的申请",
+     "icon": "file",
+     "subtitle": "1 条",
+     "blocks": [
+      {
+       "kind": "table",
+       "columns": [
+        "单号",
+        "申请",
+        "状态",
+        "等待"
+       ],
+       "rows": [
+        [
+         "EXP-2026-0123",
+         "报销 · 客户招待 R$2,296.99",
+         "审批中",
+         "Grace Patel"
+        ]
+       ],
+       "tones": [
+        [
+         "",
+         "",
+         "info",
+         ""
+        ]
+       ]
+      }
+     ],
+     "tool": "get_requests",
+     "seq": 2
+    },
+    "t": 8208
+   },
+   {
+    "type": "stage",
+    "stage": "verify",
+    "evidence": 1,
+    "t": 10285
+   },
+   {
+    "type": "verdict",
+    "passed": false,
+    "score": 0.73,
+    "issues": [
+     "证据只显示该报销待直属经理审批，未说明可以撤回。",
+     "“撤回确认后会立即生效”没有证据支持。"
+    ],
+    "t": 12234
+   },
+   {
+    "type": "stage",
+    "stage": "rewrite",
+    "issues": [
+     "证据只显示该报销待直属经理审批，未说明可以撤回。",
+     "“撤回确认后会立即生效”没有证据支持。"
+    ],
+    "t": 12234
+   },
+   {
+    "type": "stage",
+    "stage": "verify",
+    "evidence": 1,
+    "t": 14092
+   },
+   {
+    "type": "verdict",
+    "passed": true,
+    "score": 1.0,
+    "issues": [],
+    "t": 16644
+   },
+   {
+    "type": "result",
+    "actions": [],
+    "verification": {
+     "passed": true,
+     "score": 1.0,
+     "issues": [],
+     "retries": 1,
+     "mode": "agent"
+    },
+    "route": {
+     "type": "agent",
+     "runtime": "pi",
+     "steps": 2,
+     "tools": [
+      {
+       "tool": "load_skill",
+       "args": {
+        "name": "requests"
+       },
+       "status": "ok",
+       "ms": 0,
+       "turn": 1
+      },
+      {
+       "tool": "get_requests",
+       "args": {
+        "box": "mine",
+        "type": "expense",
+        "status": "pending"
+       },
+       "status": "ok",
+       "ms": 2,
+       "turn": 2
+      }
+     ],
+     "suggested_depts": [
+      "dept_finance"
+     ]
+    }
+   }
+  ]
+ },
+ "dataset": "/data/eval/agent_cases.jsonl",
+ "created_at": "2026-12-07T07:44:12"
+}

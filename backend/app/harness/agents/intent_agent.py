@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from app.prompts import load_prompt
 from app.harness.base import Intent
 from app.llm.client import ChatMessage, LLMClient
 from app.storage.store import DataStore
@@ -12,27 +13,9 @@ from app.oa.departments import match_departments
 
 logger = get_logger(__name__)
 
-INTENT_PROMPT = """Classify an employee's question for the company's internal assistant.
+INTENT_PROMPT = load_prompt("intent/prompt")
 
-Return JSON only:
-{{
-  "type": "regulation_consult|process_guide|deadline_query|complaint|chitchat|other",
-  "depts": ["dept_id"],
-  "user_role": "employee|manager|admin",
-  "entities": {{}},
-  "needs_cross_dept": false,
-  "confidence": 0.0
-}}
-- depts: handbook department ids from the list below; ["dept_all"] if unsure.
-- entities: key entities, e.g. {{"matter": "parental leave", "country": "Brazil"}}.
-- needs_cross_dept: true when the answer needs policies from more than one department.
-
-Departments: {departments}
-Employee profile: {profile}
-Question: {query}
-"""
-
-INTENT_SYSTEM = "You classify employee questions precisely and return strict JSON."
+INTENT_SYSTEM = load_prompt("intent/system")
 
 
 class IntentAgent:

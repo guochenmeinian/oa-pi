@@ -46,17 +46,19 @@ spec:
               value: "relay"
             - name: EMBEDDING_MODEL
               value: "text-embedding-3-large"
-            - name: DEEPSEEK_MODEL
-              value: "deepseek-v4-flash"
-            - name: DEEPSEEK_BASE_URL
-              value: "https://api.deepseek.com"
             - name: RELAY_BASE_URL
               value: "https://yunwu.ai/v1"
-            - name: DEEPSEEK_API_KEY
+            - name: LLM_PROVIDER
+              value: "openai-compatible"
+            - name: LLM_BASE_URL
+              value: "https://your-openai-compatible-gateway/v1"
+            - name: LLM_MODEL
+              value: "your-chat-model"
+            - name: LLM_API_KEY
               valueFrom:
                 secretKeyRef:
                   name: oa-pi-secrets
-                  key: DEEPSEEK_API_KEY
+                  key: LLM_API_KEY
             - name: RELAY_API_KEY
               valueFrom:
                 secretKeyRef:

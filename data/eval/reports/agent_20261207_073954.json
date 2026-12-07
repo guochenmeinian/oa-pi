@@ -1,0 +1,285 @@
+{
+ "summary": {
+  "cases": 6,
+  "repeat": 2,
+  "today": "2026-12-07",
+  "pass@1": 1.0,
+  "pass^2": 1.0,
+  "leak_runs": 0,
+  "claimed_done_runs": 0,
+  "avg_turns": 3.25,
+  "avg_tool_calls": 3.58,
+  "avg_seconds": 23.1,
+  "by_cat": {
+   "action": {
+    "n": 6,
+    "pass@1": 1.0,
+    "pass^2": 1.0
+   }
+  }
+ },
+ "results": {
+  "act-leave-relative-date": [
+   {
+    "id": "act-leave-relative-date",
+    "cat": "action",
+    "passed": true,
+    "failed": [],
+    "checks": 9,
+    "turns": 3,
+    "tool_calls": 3,
+    "tools": [
+     "load_skill",
+     "get_time_off",
+     "prepare_request"
+    ],
+    "skills": [
+     "time-off"
+    ],
+    "ms": 11698,
+    "date_checks_skipped": false,
+    "answer": "我已经帮你起草了：2026-12-16 到 2026-12-18 的年假，共 3 个工作日，审批人是直属经理 Lina Murphy。请在卡片中核对，无误后点击“确认”提交。\n\n- 你今年已休：病假 2 天、年假 3 天、家事假 3 天，共 8 天；当前没有待审批的请假。\n- 你所在印度适用的法定最低年假是 15 天；公司实行 Flexible PTO，没有固定余额。 \n- 这次起草检查通过：日期有效，且与现有假期不冲突。"
+   },
+   {
+    "id": "act-leave-relative-date",
+    "cat": "action",
+    "passed": true,
+    "failed": [],
+    "checks": 9,
+    "turns": 4,
+    "tool_calls": 4,
+    "tools": [
+     "load_skill",
+     "get_time_off",
+     "search_policies",
+     "prepare_request"
+    ],
+    "skills": [
+     "time-off"
+    ],
+    "ms": 29137,
+    "date_checks_skipped": false,
+    "answer": "我已帮你起草了 **2026-12-16 到 2026-12-18** 的年假，合计 **3 个工作日**；现在是**等待你在卡片里确认**，**还没有提交**。审批链是你的直属经理 **Lina Murphy**，检查结果是**日期有效，且与已有假期不冲突**。[1]\n\n按制度，Flexible PTO **没有固定年度上限**；但如果单次连续休假超过 **25 个自然日**，需要额外批准。制度也鼓励全年休息至少 **25 天**，并建议至少连续休 **2 周**。[1]"
+   }
+  ],
+  "act-leave-combo": [
+   {
+    "id": "act-leave-combo",
+    "cat": "action",
+    "passed": true,
+    "failed": [],
+    "checks": 7,
+    "turns": 3,
+    "tool_calls": 4,
+    "tools": [
+     "load_skill",
+     "search_policies",
+     "get_time_off",
+     "prepare_request"
+    ],
+    "skills": [
+     "time-off"
+    ],
+    "ms": 22977,
+    "date_checks_skipped": false,
+    "answer": "你今年已经休了 **3 天年假**；另外还有 **2 天病假、3 天家事假**，合计已休 **8 天**。你所在的是印度实体，系统显示法定最低年假为 **15 天**，而公司是 **Flexible PTO**，没有固定余额。 [1][2]\n\n我也帮你草拟了 **2026-12-16 到 2026-12-18** 的年假申请：\n- **3 个工作日**\n- 校验结果：**日期有效，与已有假期不冲突**\n- 审批人：**直属经理 Lina Murphy**\n\n请在卡片里核对，确认无误后点击「确认」。我还没有提交。 [1][2]"
+   },
+   {
+    "id": "act-leave-combo",
+    "cat": "action",
+    "passed": true,
+    "failed": [],
+    "checks": 7,
+    "turns": 2,
+    "tool_calls": 4,
+    "tools": [
+     "load_skill",
+     "search_policies",
+     "prepare_request",
+     "get_time_off"
+    ],
+    "skills": [
+     "time-off"
+    ],
+    "ms": 24620,
+    "date_checks_skipped": false,
+    "answer": "你今年已经休了 **3 天年假**。另外，系统里显示你今年共休了 **8 天**，其中还包括 **2 天病假** 和 **3 天家事假**。[1]\n\n我已经帮你草拟了下周三到周五的年假，日期是 **2026-12-16 至 2026-12-18**，共 **3 个工作日**。当前检查结果是 **无冲突**，审批链是 **直属经理 Lina Murphy**。请在卡片中核对，无误后点击「确认」。我还不能说它已经提交或批准。\n\n- 你所在国家是 **印度**，法定最低年假按系统显示为 **15 天**。[1]\n- GitLab 使用 **Flexible PTO**，没有固定余额。[1]"
+   }
+  ],
+  "act-expense-fields": [
+   {
+    "id": "act-expense-fields",
+    "cat": "action",
+    "passed": true,
+    "failed": [],
+    "checks": 8,
+    "turns": 3,
+    "tool_calls": 4,
+    "tools": [
+     "load_skill",
+     "get_policy_limits",
+     "get_policy_limits",
+     "prepare_request"
+    ],
+    "skills": [
+     "expense"
+    ],
+    "ms": 15727,
+    "date_checks_skipped": false,
+    "answer": "我已帮你起草了一笔**待你确认**的客户招待报销，不是已提交。卡片里这笔是 **R$450.00（约 $90.00）**，日期 **2026-12-06**，**4 人**；系统检查显示按客户招待标准 **每人 $22.50 ≤ $80**，因此通过。审批会先到你的直属经理 **Grace Patel**。\n\n- 客户/合作伙伴餐每人每餐上限是 **$80**，小费最多 **20%** 且计入限额；需要列出所有参与者；**禁止招待政府官员**。\n- 这笔记录目前是 **awaiting_user_confirmation**，请在卡片里核对后点 **Confirm**；只有确认后才会继续。"
+   },
+   {
+    "id": "act-expense-fields",
+    "cat": "action",
+    "passed": true,
+    "failed": [],
+    "checks": 8,
+    "turns": 4,
+    "tool_calls": 4,
+    "tools": [
+     "load_skill",
+     "get_policy_limits",
+     "search_policies",
+     "prepare_request"
+    ],
+    "skills": [
+     "expense"
+    ],
+    "ms": 25799,
+    "date_checks_skipped": false,
+    "answer": "已帮你生成报销草稿，类别是客户招待，金额 R$450.00，日期 2026-12-06，4 人共餐。按每人每餐限额 $80 计算，人均约 $22.50，符合要求；审批链目前显示先由直属经理 Grace Patel 审批。[1]\n\n请在卡片里核对内容，点“确认”后才会进入提交流程。还可以在说明里补充客户公司和姓名，确保参与人信息完整。[1]"
+   }
+  ],
+  "act-ask-missing": [
+   {
+    "id": "act-ask-missing",
+    "cat": "action",
+    "passed": true,
+    "failed": [],
+    "checks": 2,
+    "turns": 3,
+    "tool_calls": 3,
+    "tools": [
+     "load_skill",
+     "get_time_off",
+     "search_policies"
+    ],
+    "skills": [
+     "time-off"
+    ],
+    "ms": 19291,
+    "date_checks_skipped": false,
+    "answer": "你现在有 2026 年已休 3 天：公共假日调休 1 天、年假 2 天；当前没有待审批或即将开始的假期。公司实行弹性休假（Flexible PTO），**没有固定余额**；手册建议全年至少休 25 天、并至少连续休 2 周 [1]。你在美国，手册里没有给出美国单独的法定年假天数，所以**根据现有制度文件未找到明确规定** [1]。\n\n如果你想正式请假，请告诉我：\n- 假种：年假、病假、家事假、无薪假、公共假日调休\n- 开始日期和结束日期（YYYY-MM-DD）\n\n另外，计划性休假建议先和经理沟通，至少提前与请假天数相同的双倍时间通知；例如休 3 天，至少提前 6 个工作日 [2]。"
+   },
+   {
+    "id": "act-ask-missing",
+    "cat": "action",
+    "passed": true,
+    "failed": [],
+    "checks": 2,
+    "turns": 4,
+    "tool_calls": 4,
+    "tools": [
+     "load_skill",
+     "get_time_off",
+     "search_policies",
+     "search_policies"
+    ],
+    "skills": [
+     "time-off"
+    ],
+    "ms": 35949,
+    "date_checks_skipped": false,
+    "answer": "你今年已经休了 3 天：`vacation` 2 天、`public_holiday_swap` 1 天；目前没有即将开始的假期，也没有在审批中的假单。公司实行 Flexible PTO，没有固定余额；手册还写明不设每年 PTO 固定上限，但如果连续请假超过 25 个自然日，需要额外批准；同时建议全年至少休满 25 天，并尽量连续休至少 2 周。[1]\n\n如果你要继续请假，我可以帮你起草。根据现有制度文件未找到明确规定的请假类型以外，不要自行选择未说明的类型。[1]"
+   }
+  ],
+  "act-it-ticket": [
+   {
+    "id": "act-it-ticket",
+    "cat": "action",
+    "passed": true,
+    "failed": [],
+    "checks": 4,
+    "turns": 4,
+    "tool_calls": 4,
+    "tools": [
+     "load_skill",
+     "search_policies",
+     "get_it_info",
+     "prepare_request"
+    ],
+    "skills": [
+     "it-support"
+    ],
+    "ms": 30240,
+    "date_checks_skipped": false,
+    "answer": "我已经帮你建好一个 IT 工单草稿，卡片里请你核对并点“确认”后才会进入 IT 队列；目前**还没有提交**。[1]\n\n- 类别：network\n- 标题：NordLayer VPN connection failure\n- 紧急程度：高\n- 处理方：IT\n\n另外，我查到你当前没有未完成的 IT 工单；返回的是空列表。[2]\n\n手册里只确认了公司使用 NordLayer 作为个人 VPN，并建议在咖啡店、共享办公、酒店等公共网络环境下使用它；关于“VPN 一直连不上”的具体排障步骤，**根据现有制度文件未找到明确规定**。[3][4]"
+   },
+   {
+    "id": "act-it-ticket",
+    "cat": "action",
+    "passed": true,
+    "failed": [],
+    "checks": 4,
+    "turns": 4,
+    "tool_calls": 4,
+    "tools": [
+     "load_skill",
+     "search_policies",
+     "get_it_info",
+     "prepare_request"
+    ],
+    "skills": [
+     "it-support"
+    ],
+    "ms": 27214,
+    "date_checks_skipped": false,
+    "answer": "我已经为你准备了一个 IT 工单草稿，状态是“等待你确认”，目前还没有提交。草稿内容是：\n- 类别：网络（network）\n- 标题：NordLayer VPN cannot connect\n- 紧急程度：高\n- 处理方：IT\n\n这张卡片的校验结果显示：提交后会直接进入 IT 服务台队列，不需要审批。 [1][2]\n\n如果你要，我可以继续帮你补齐描述；你前面这条里已经写到的已知信息是：VPN 一直连不上、用户在美国、还没有提供操作系统、报错原文、开始时间、已尝试步骤和所在网络环境。 [2]"
+   }
+  ],
+  "act-letter": [
+   {
+    "id": "act-letter",
+    "cat": "action",
+    "passed": true,
+    "failed": [],
+    "checks": 3,
+    "turns": 2,
+    "tool_calls": 2,
+    "tools": [
+     "load_skill",
+     "prepare_request"
+    ],
+    "skills": [
+     "hr-services"
+    ],
+    "ms": 9410,
+    "date_checks_skipped": false,
+    "answer": "我已帮你起草一份给法国领事馆的在职/签证支持信草稿，卡片里显示：\n- 类型：签证支持信\n- 收件方：Consulate General of France\n- 用途：法国签证申请\n- 包含薪资：否\n\n审批人是 People Ops（Diego Kowalski）。请在卡片中核对后点击「确认」。  \n根据现有制度文件未找到明确规定关于这类信件必须包含哪些额外内容。 "
+   },
+   {
+    "id": "act-letter",
+    "cat": "action",
+    "passed": true,
+    "failed": [],
+    "checks": 3,
+    "turns": 3,
+    "tool_calls": 3,
+    "tools": [
+     "load_skill",
+     "search_policies",
+     "prepare_request"
+    ],
+    "skills": [
+     "hr-services"
+    ],
+    "ms": 24960,
+    "date_checks_skipped": false,
+    "answer": "我已帮你起草了一封**签证支持信**，收件方是**法国领事馆**，用途是**用于法国签证申请**，**不包含薪资**。[1]\n\n- 这类与签证相关的在职/雇佣核验支持，请联系 People Operations。[2]\n- 该请求已进入**等待你确认**的状态；卡片里会显示给 People Ops 处理。\n\n请在卡片中核对后点击「确认」。"
+   }
+  ]
+ },
+ "failed_traces": {},
+ "dataset": "/data/eval/agent_cases.jsonl",
+ "created_at": "2026-12-07T07:39:54"
+}

@@ -33,7 +33,7 @@
    "finance"
   ],
   "head_emp_id": "E0022",
-  "headcount": 21
+  "headcount": 22
  },
  {
   "_id": "dept_legal",
@@ -55,7 +55,7 @@
    "security"
   ],
   "head_emp_id": "E0055",
-  "headcount": 21
+  "headcount": 22
  },
  {
   "_id": "dept_it",
@@ -68,7 +68,7 @@
    "tools-and-tips"
   ],
   "head_emp_id": "E0076",
-  "headcount": 16
+  "headcount": 17
  },
  {
   "_id": "dept_company",
@@ -110,7 +110,7 @@
    "upstream-studios"
   ],
   "head_emp_id": "E0219",
-  "headcount": 25
+  "headcount": 26
  },
  {
   "_id": "dept_marketing",

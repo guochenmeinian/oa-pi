@@ -20,6 +20,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any, Optional
 
+from app.prompts import load_prompt
 from app.config import Settings
 from app.llm.client import ChatMessage, LLMClient
 from app.storage.store import DataStore
@@ -27,19 +28,7 @@ from app.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-QUESTION_PROMPT = """Write {n} test questions for a company handbook page, to check that the assistant can answer
-from it. Return a JSON array only:
-[
-  {{"question": "specific, checkable question", "expected": "key points of the correct answer"}}
-]
-- Ask about concrete rules: limits, eligibility, deadlines, approval steps, required documents.
-- Each answer must be stated in the page; cover different topics, no duplicates.
-- Phrase questions as an employee would.
-
-Title: {title}
-Content:
-{content}
-"""
+QUESTION_PROMPT = load_prompt("review/questions")
 
 
 

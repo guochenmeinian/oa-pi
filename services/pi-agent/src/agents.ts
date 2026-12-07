@@ -8,11 +8,14 @@
  */
 import { Agent, type AgentTool } from "@earendil-works/pi-agent-core";
 import type { Model } from "@earendil-works/pi-ai";
+import type { ModelRef } from "./providers.js";
 import type { Config } from "./config.js";
 import { callTool } from "./backend.js";
 
 export interface AgentRuntime {
+  /** Default model; a request may ask for another one via resolve(). */
   model: Model<"openai-completions">;
+  resolve: (ref?: ModelRef | null) => Model<"openai-completions">;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   streamFn: any; // models.streamSimple.bind(models): third-party type boundary
 }
@@ -31,11 +34,60 @@ export interface ChatTurn {
   content: string;
 }
 
+/** Token usage of one model call. prompt = all input tokens; cacheRead = the part served from the provider's prefix cache. */
+export interface CallUsage { turn: number; prompt: number; cacheRead: number; output: number }
+
+/** What the model saw and said, in order (system prompt is sent separately). */
+export interface TranscriptItem {
+  role: string;
+  text?: string;
+  toolCalls?: Array<{ name: string; args: unknown }>;
+  toolName?: string;
+  isError?: boolean;
+}
+
 export interface ToolLoopResult {
   output: string;
+  model: string;
   steps: number;
   toolCalls: Array<{ name: string; ok: boolean }>;
   latencyMs: number;
+  usage: CallUsage[];
+  transcript: TranscriptItem[];
+}
+
+type AnyMsg = { role?: string; content?: unknown; usage?: Record<string, number>; toolName?: string; isError?: boolean };
+
+function textOf(content: unknown): string {
+  if (typeof content === "string") return content;
+  if (!Array.isArray(content)) return "";
+  return content.filter((c: { type?: string }) => c.type === "text").map((c: { text?: string }) => c.text ?? "").join("");
+}
+
+/** Per-call usage from the agent's assistant messages (pi-ai fills usage from the provider response). */
+export function usageOf(agent: Agent): CallUsage[] {
+  const out: CallUsage[] = [];
+  for (const m of agent.state.messages as AnyMsg[]) {
+    if (m.role !== "assistant" || !m.usage) continue;
+    const u = m.usage;
+    const cacheRead = u.cacheRead ?? 0;
+    out.push({ turn: out.length + 1, prompt: (u.input ?? 0) + cacheRead + (u.cacheWrite ?? 0), cacheRead, output: u.output ?? 0 });
+  }
+  return out;
+}
+
+export function transcriptOf(agent: Agent): TranscriptItem[] {
+  return (agent.state.messages as AnyMsg[]).map((m) => {
+    if (m.role === "assistant") {
+      const calls = Array.isArray(m.content)
+        ? m.content.filter((c: { type?: string }) => c.type === "toolCall")
+          .map((c: { name?: string; arguments?: unknown }) => ({ name: c.name ?? "", args: c.arguments ?? {} }))
+        : [];
+      return { role: "assistant", text: textOf(m.content), ...(calls.length ? { toolCalls: calls } : {}) };
+    }
+    if (m.role === "toolResult") return { role: "tool", toolName: m.toolName, text: textOf(m.content), isError: !!m.isError };
+    return { role: m.role ?? "unknown", text: textOf(m.content) };
+  });
 }
 
 function lastAssistantText(agent: Agent): string {
@@ -53,19 +105,28 @@ function lastAssistantText(agent: Agent): string {
   return "";
 }
 
-/** Single model call (no tools); returns the final text. */
-export async function runAgent(runtime: AgentRuntime, systemPrompt: string, prompt: string): Promise<string> {
+/** Single model call (no tools); returns the final text and its token usage. */
+export async function runAgent(runtime: AgentRuntime, systemPrompt: string, prompt: string, ref?: ModelRef | null):
+  Promise<{ text: string; usage: CallUsage[]; model: string }> {
+  const model = runtime.resolve(ref);
   const agent = new Agent({
-    initialState: { systemPrompt, model: runtime.model, tools: [] },
+    initialState: { systemPrompt, model, tools: [] },
     streamFn: runtime.streamFn,
   });
   await agent.prompt(prompt);
   const text = lastAssistantText(agent);
   if (!text && agent.state.errorMessage) throw new Error(`agent error: ${agent.state.errorMessage}`);
-  return text;
+  return { text, usage: usageOf(agent), model: model.id };
 }
 
-function buildTools(config: Config, runId: string, specs: ToolSpec[], log: ToolLoopResult["toolCalls"]): AgentTool[] {
+function buildTools(
+  config: Config,
+  runId: string,
+  specs: ToolSpec[],
+  log: ToolLoopResult["toolCalls"],
+  onUnlock?: (specs: ToolSpec[]) => void,
+  currentTurn: () => number = () => 0,
+): AgentTool[] {
   return specs.map((spec) => ({
     name: spec.name,
     label: spec.name,
@@ -75,8 +136,17 @@ function buildTools(config: Config, runId: string, specs: ToolSpec[], log: ToolL
     parameters: spec.parameters as any,
     execute: async (_id, params, signal) => {
       try {
-        const data = await callTool(config, runId, spec.name, (params ?? {}) as Record<string, unknown>, signal);
+        const raw = await callTool(config, runId, spec.name, (params ?? {}) as Record<string, unknown>, signal,
+          currentTurn());
         log.push({ name: spec.name, ok: true });
+        // load_skill returns the schemas of the tools it unlocks; they join the tool list from the next turn.
+        // Fields starting with "_" are internal and are not shown to the model.
+        let data = raw;
+        if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+          const obj = raw as Record<string, unknown>;
+          if (Array.isArray(obj._tool_schemas) && onUnlock) onUnlock(obj._tool_schemas as ToolSpec[]);
+          data = Object.fromEntries(Object.entries(obj).filter(([k]) => !k.startsWith("_")));
+        }
         return { content: [{ type: "text" as const, text: JSON.stringify(data) }], details: {} };
       } catch (err) {
         log.push({ name: spec.name, ok: false });
@@ -98,28 +168,42 @@ function renderPrompt(messages: ChatTurn[]): string {
 export async function runToolLoop(
   runtime: AgentRuntime,
   config: Config,
-  req: { runId: string; systemPrompt: string; messages: ChatTurn[]; tools: ToolSpec[]; maxSteps: number },
+  req: { runId: string; systemPrompt: string; messages: ChatTurn[]; tools: ToolSpec[]; maxSteps: number; model?: ModelRef | null },
 ): Promise<ToolLoopResult> {
   const started = Date.now();
+  const model = runtime.resolve(req.model);
   const log: ToolLoopResult["toolCalls"] = [];
   let turns = 0;
+  // Progressive disclosure: the request carries the base tools; load_skill adds business tools at runtime.
+  const known = new Set(req.tools.map((t) => t.name));
+  let unlocked: AgentTool[] = [];
+  const onUnlock = (specs: ToolSpec[]) => {
+    const fresh = specs.filter((s) => !known.has(s.name));
+    fresh.forEach((s) => known.add(s.name));
+    unlocked = unlocked.concat(buildTools(config, req.runId, fresh, log, onUnlock, () => turns + 1));
+  };
   const agent = new Agent({
     initialState: {
       systemPrompt: req.systemPrompt,
-      model: runtime.model,
-      tools: buildTools(config, req.runId, req.tools, log),
+      model,
+      tools: buildTools(config, req.runId, req.tools, log, onUnlock, () => turns + 1),
     },
     streamFn: runtime.streamFn,
-    // Step budget: on the last turn remove the tools so the model has to answer from what it has.
     prepareNextTurnWithContext: (ctx) => {
       turns += 1;
-      return turns >= req.maxSteps - 1 ? { context: { ...ctx.context, tools: [] } } : undefined;
+      // Step budget: on the last turn remove the tools so the model has to answer from what it has.
+      if (turns >= req.maxSteps - 1) return { context: { ...ctx.context, tools: [] } };
+      if (!unlocked.length) return undefined;
+      const tools = [...(ctx.context.tools ?? []), ...unlocked];
+      unlocked = [];
+      return { context: { ...ctx.context, tools } };
     },
   });
   await agent.prompt(renderPrompt(req.messages));
   const output = lastAssistantText(agent);
   if (!output && agent.state.errorMessage) throw new Error(`agent error: ${agent.state.errorMessage}`);
-  return { output, steps: turns + 1, toolCalls: log, latencyMs: Date.now() - started };
+  return { output, model: model.id, steps: turns + 1, toolCalls: log, latencyMs: Date.now() - started,
+    usage: usageOf(agent), transcript: transcriptOf(agent) };
 }
 
 export function extractJson(text: string): unknown {

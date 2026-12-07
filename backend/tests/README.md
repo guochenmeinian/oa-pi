@@ -3,13 +3,14 @@
 离线可跑（`conftest.py` 强制 `STORAGE_MODE=memory` + `EMBEDDING_PROVIDER=hash`），
 无需 MongoDB/Redis/网络/真实 LLM。
 
+在仓库根目录（容器内执行）：
+
 ```bash
-cd backend
-pytest            # 运行全部
-pytest tests/test_chunker.py   # 单文件
+make test                          # 运行全部
+make test T=tests/test_chunker.py  # 单文件
 ```
 
-当前基线：**59 passed**（离线配置）。
+当前基线：**101 passed**（离线配置）。
 
 | 文件 | 覆盖 |
 |---|---|

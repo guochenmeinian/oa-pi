@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from app.prompts import load_prompt
 from app.llm.client import ChatMessage, LLMClient
 from app.oa.departments import match_departments
 from app.storage.store import DataStore
@@ -15,12 +16,7 @@ from app.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-ROUTE_PROMPT = """Pick the handbook department(s) whose policies best answer this employee question.
-Return JSON only: {{"depts": ["dept_id"], "confidence": 0.0, "reason": "short reason"}}
-
-Departments: {departments}
-Question: {query}
-"""
+ROUTE_PROMPT = load_prompt("router/prompt")
 
 
 class DeptRouter:

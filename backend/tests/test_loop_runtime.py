@@ -30,7 +30,7 @@ async def test_skill_treatment_changes_retrieval_plan():
     plan = await executor.prepare("报销截止时间", ["报销截止时间"], matched, "session-1", "u1")
     assert plan.top_k == 9
     assert any("fiscal calendar deadline" in q for q in plan.queries)
-    assert any("get_fiscal_calendar" in text for text in plan.instructions)
+    assert any("fiscal calendar" in text for text in plan.instructions)
     row = (await store.find("strategy_executions"))[0]
     assert row["group"] == "treatment"
 

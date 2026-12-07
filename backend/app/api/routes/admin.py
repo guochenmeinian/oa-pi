@@ -12,11 +12,13 @@ from typing import Any, Optional
 from fastapi import APIRouter, Depends, HTTPException, Request
 
 from app.api.deps import require_admin, scope_dept
+from app.api.routes.structure import router as structure_router
 from app.api.schemas import ApiResponse, GlossaryCreate, LoopPhaseUpdate, ReviewSubmit
 from app.utils.logging import get_logger
 
 logger = get_logger(__name__)
 router = APIRouter(prefix="/admin", tags=["admin"])
+router.include_router(structure_router)
 
 
 def _now() -> str:

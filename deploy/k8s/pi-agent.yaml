@@ -38,11 +38,17 @@ spec:
               value: "8100"
             - name: BACKEND_URL
               value: "http://backend:8000"
-            - name: DEEPSEEK_API_KEY
+            - name: LLM_PROVIDER
+              value: "openai-compatible"
+            - name: LLM_BASE_URL
+              value: "https://your-openai-compatible-gateway/v1"
+            - name: LLM_MODEL
+              value: "your-chat-model"
+            - name: LLM_API_KEY
               valueFrom:
                 secretKeyRef:
                   name: oa-pi-secrets
-                  key: DEEPSEEK_API_KEY
+                  key: LLM_API_KEY
             - name: RELAY_API_KEY
               valueFrom:
                 secretKeyRef:

@@ -33,7 +33,7 @@
 
 ## 后台 Worker
 
-`python -m scripts.async_worker` 通过 Redis Stream 消费异步入库、反馈唤醒和 Loop 作业。
+compose 里的 `worker` 服务（`python -m scripts.async_worker`）通过 Redis Stream 消费异步入库、反馈唤醒和 Loop 作业。
 手动 Loop 作业持久化 `queued/running/completed/failed`，运行中记录当前阶段，完成后返回反馈、根因、候选、
 发布结果、策略资产前后变化和下一步建议；管理端通过 `/api/v1/admin/loop/jobs/{job_id}` 自动跟踪。
 策略版本、实验与执行结果分别存入 `strategy_versions`、`experiments`、`strategy_executions`；

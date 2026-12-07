@@ -4786,3 +4786,8 @@
 {"emp_id": "E0399", "period": "2026-09", "currency": "EUR", "gross": 5641.67, "unpaid_leave_days": 0, "deductions": {"income_tax": 1410.42, "social_security": 366.71}, "net": 3864.54}
 {"emp_id": "E0399", "period": "2026-10", "currency": "EUR", "gross": 5641.67, "unpaid_leave_days": 0, "deductions": {"income_tax": 1410.42, "social_security": 366.71}, "net": 3864.54}
 {"emp_id": "E0399", "period": "2026-11", "currency": "EUR", "gross": 5641.67, "unpaid_leave_days": 0, "deductions": {"income_tax": 1410.42, "social_security": 366.71}, "net": 3864.54}
+{"emp_id": "E0400", "period": "2026-11", "currency": "BRL", "gross": 16391.67, "unpaid_leave_days": 0, "deductions": {"income_tax": 3606.17, "social_security": 1803.08}, "net": 10982.42}
+{"emp_id": "E0401", "period": "2026-10", "currency": "EUR", "gross": 8741.67, "unpaid_leave_days": 0, "deductions": {"income_tax": 2622.5, "social_security": 1748.33}, "net": 4370.84}
+{"emp_id": "E0401", "period": "2026-11", "currency": "EUR", "gross": 8741.67, "unpaid_leave_days": 0, "deductions": {"income_tax": 2622.5, "social_security": 1748.33}, "net": 4370.84}
+{"emp_id": "E0402", "period": "2026-11", "currency": "USD", "gross": 14458.33, "unpaid_leave_days": 0, "deductions": {"income_tax": 3470.0, "social_security": 1106.06, "health_insurance": 250.0, "retirement_401k": 578.33}, "net": 9053.94}
+{"emp_id": "E0403", "period": "2026-11", "currency": "EUR", "gross": 7666.67, "unpaid_leave_days": 0, "deductions": {"income_tax": 2146.67, "social_security": 306.67}, "net": 5213.33}

@@ -1,6 +1,6 @@
-"""种子数据（企业版）：部门、同义词表、财年日历、员工账号与人事数据、默认 Rules/Hooks/Skills。
+"""种子数据（企业版）：部门、同义词表、财年日历、员工账号与人事数据、业务数据、默认 Rules/Hooks/Skills。
 
-数据来自 data/org/（由 scripts.data.build_org 生成）。员工账号口令统一为 DEMO_PASSWORD，仅限本地演示。
+数据来自 data/org/（由 scripts.data.build_org 和 scripts.data.build_business 生成）。员工账号口令统一为 DEMO_PASSWORD，仅限本地演示。
 用法（在 backend/ 下）：python -m scripts.seed_company
 """
 from __future__ import annotations
@@ -23,6 +23,38 @@ def _load(name: str):
     if name.endswith(".jsonl"):
         return [json.loads(l) for l in path.read_text(encoding="utf-8").splitlines() if l.strip()]
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+# 业务数据（scripts.data.build_business 生成）：文件名 → (集合, _id 生成函数)
+BUSINESS_FILES = {
+    "expense_claims.jsonl": ("expense_claims", lambda r: r["id"]),
+    "requests.jsonl": ("requests", lambda r: r["_id"]),
+    "assets.jsonl": ("assets", lambda r: r["asset_id"]),
+    "systems.json": ("systems", lambda r: r["system_id"]),
+    "access_grants.jsonl": ("access_grants", lambda r: f"{r['emp_id']}:{r['system_id']}:{r['role']}"),
+    "it_tickets.jsonl": ("it_tickets", lambda r: r["id"]),
+    "budgets.json": ("budgets", lambda r: f"{r['dept_id']}:{r['fiscal_quarter']}:{r['category']}"),
+    "equity_grants.jsonl": ("equity_grants", lambda r: r["grant_id"]),
+    "vendors.json": ("vendors", lambda r: r["vendor_id"]),
+    "onboarding_tasks.jsonl": ("onboarding_tasks", lambda r: r["id"]),
+}
+
+
+async def seed_business(store) -> dict[str, int]:
+    """写入额度表与业务种子数据；缺文件（未跑 build_business）时跳过该项，不影响人事数据。"""
+    counts: dict[str, int] = {}
+    if (ORG_DIR / "policy_limits.json").exists():
+        await store.upsert("policy_limits", {"_id": "default", **_load("policy_limits.json")})
+        counts["policy_limits"] = 1
+    for name, (collection, key) in BUSINESS_FILES.items():
+        if not (ORG_DIR / name).exists():
+            print(f"跳过 {name}：先运行 python -m scripts.data.build_business")
+            continue
+        rows = _load(name)
+        for r in rows:
+            await store.upsert(collection, {**r, "_id": key(r)})
+        counts[collection] = len(rows)
+    return counts
 
 
 async def seed_org(container) -> int:
@@ -56,6 +88,7 @@ async def seed_org(container) -> int:
         await store.upsert("payslips", {"_id": f"{p['emp_id']}:{p['period']}", **p})
     for t in _load("time_off.jsonl"):
         await store.upsert("time_off", {"_id": t["id"], **t})
+    await seed_business(store)
 
     await container.rule_engine.seed_defaults()
     await container.hook_engine.seed_defaults()

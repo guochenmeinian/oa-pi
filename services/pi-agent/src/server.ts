@@ -9,6 +9,7 @@ import type { Config } from "./config.js";
 import {
   extractJson, runAgent, runToolLoop, type AgentRuntime, type AgentType, type ChatTurn, type ToolSpec,
 } from "./agents.js";
+import type { ModelRef } from "./providers.js";
 
 const AGENT_TYPES = new Set<AgentType>(["intent", "rewrite", "answer", "verify"]);
 const TOOL_NAME = /^[a-z][a-z0-9_]{1,63}$/;
@@ -45,7 +46,7 @@ export function buildApp(config: Config, runtime: AgentRuntime): FastifyInstance
     if (!internalAuthorized(config, req.headers["x-internal-token"])) return deny(config, reply);
     const body = (req.body ?? {}) as {
       agentType?: AgentType; systemPrompt?: string; prompt?: string; outputMode?: "text" | "json";
-      timeoutMs?: number; traceId?: string;
+      timeoutMs?: number; traceId?: string; model?: ModelRef;
     };
     if (!body.agentType || !AGENT_TYPES.has(body.agentType)) return reply.code(400).send({ code: 1, message: "bad agentType" });
     if (!body.systemPrompt || !body.prompt) return reply.code(400).send({ code: 1, message: "systemPrompt and prompt are required" });
@@ -54,9 +55,10 @@ export function buildApp(config: Config, runtime: AgentRuntime): FastifyInstance
     }
     const started = Date.now();
     try {
-      const text = await withTimeout(runAgent(runtime, body.systemPrompt, body.prompt), clampTimeout(body.timeoutMs));
+      const { text, usage, model } = await withTimeout(runAgent(runtime, body.systemPrompt, body.prompt, body.model),
+        clampTimeout(body.timeoutMs));
       const output = body.outputMode === "text" ? text : extractJson(text);
-      return { code: 0, message: "ok", data: { agentType: body.agentType, output, latencyMs: Date.now() - started, traceId: body.traceId ?? "" } };
+      return { code: 0, message: "ok", data: { agentType: body.agentType, output, usage, model, latencyMs: Date.now() - started, traceId: body.traceId ?? "" } };
     } catch (err) {
       req.log.error(err);
       return reply.code(502).send({ code: 1, message: String(err) });
@@ -67,6 +69,7 @@ export function buildApp(config: Config, runtime: AgentRuntime): FastifyInstance
     if (!internalAuthorized(config, req.headers["x-internal-token"])) return deny(config, reply);
     const body = (req.body ?? {}) as {
       runId?: string; systemPrompt?: string; messages?: ChatTurn[]; tools?: ToolSpec[]; maxSteps?: number; timeoutMs?: number;
+      model?: ModelRef;
     };
     const messages = (body.messages ?? []).filter((m) => (m.role === "user" || m.role === "assistant") && typeof m.content === "string");
     const tools = (body.tools ?? []).filter((t) => TOOL_NAME.test(t?.name ?? "") && typeof t.parameters === "object");
@@ -76,9 +79,11 @@ export function buildApp(config: Config, runtime: AgentRuntime): FastifyInstance
     try {
       const result = await withTimeout(runToolLoop(runtime, config, {
         runId: body.runId, systemPrompt: body.systemPrompt, messages, tools,
-        maxSteps: Math.max(2, Math.min(Number(body.maxSteps ?? 6), 12)),
+        maxSteps: Math.max(2, Math.min(Number(body.maxSteps ?? 6), 12)), model: body.model,
       }), clampTimeout(body.timeoutMs));
-      console.log(`[pi-agent] loop ${body.runId.slice(0, 8)}: ${result.steps} steps, tools=${result.toolCalls.map((t) => t.name).join(",") || "-"}, ${result.latencyMs}ms`);
+      const prompt = result.usage.reduce((a, u) => a + u.prompt, 0);
+      const hit = result.usage.reduce((a, u) => a + u.cacheRead, 0);
+      console.log(`[pi-agent] loop ${body.runId.slice(0, 8)} ${result.model}: ${result.steps} steps, tools=${result.toolCalls.map((t) => t.name).join(",") || "-"}, ${result.latencyMs}ms, cache ${hit}/${prompt}`);
       return { code: 0, message: "ok", data: result };
     } catch (err) {
       req.log.error(err);

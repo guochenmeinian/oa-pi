@@ -35,23 +35,8 @@ web/
 
 ## 运行
 
-### Docker（推荐，见根 docker-compose）
-
-访问 http://localhost:8080 （Next.js 反代 `/api` 到 `backend:8000`）。
-
-### 本地开发
-
-```bash
-cd web
-npm install
-BACKEND_URL=http://localhost:8000 npm run dev   # http://localhost:3000
-```
-
-### 生产构建
-
-```bash
-npm run build && npm start
-```
+在仓库根目录 `make dev`：web 容器跑 `next dev`，挂载 `web/` 源码热更新，访问 http://localhost:3000 （`/api` 反代到 `backend:8000`）。
+`make up` 用生产镜像（`next build` 的 standalone 产物）。类型检查：`make typecheck`。
 
 ## 环境变量
 

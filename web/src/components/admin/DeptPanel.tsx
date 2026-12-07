@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   createDepartment,
   getUploadJob,
@@ -11,33 +11,47 @@ import {
   type Document,
   type User,
 } from "@/lib/api";
+import DocReader from "./DocReader";
 import styles from "./admin.module.css";
 
 const PIPELINE_ORDER = ["upload", "parse", "clean", "chunk", "metadata", "vectorize", "index", "relations"];
 
-export default function DeptPanel({ data, refresh, user }: { data: Dashboard; refresh: () => void; user: User }) {
-  const [deptId, setDeptId] = useState("");
+export default function DeptPanel({ data, refresh, user, deptId, setDeptId }: {
+  data: Dashboard;
+  refresh: () => Promise<void>;
+  user: User;
+  deptId: string;
+  setDeptId: (id: string) => void;
+}) {
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(0);
+  const [uploadOpen, setUploadOpen] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [docs, setDocs] = useState<Document[]>([]);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
+  const [readId, setReadId] = useState<string | null>(null);
 
   // 新建部门表单
   const [nid, setNid] = useState("");
   const [nname, setNname] = useState("");
   const [ncat, setNcat] = useState("general");
 
-  const loadDocs = useCallback(async () => {
-    try {
-      setDocs(await listDocuments(deptId || undefined));
-    } catch (e) {
-      setErr(String(e instanceof Error ? e.message : e));
-    }
-  }, [deptId]);
-
   useEffect(() => {
-    loadDocs();
-  }, [loadDocs]);
+    let current = true;
+    setLoading(true);
+    listDocuments(deptId || undefined)
+      .then(rows => { if (current) setDocs(rows); })
+      .catch(error => {
+        if (current) {
+          setDocs([]);
+          setErr(error.message);
+        }
+      })
+      .finally(() => { if (current) setLoading(false); });
+    return () => { current = false; };
+  }, [deptId, data]);
 
   async function onUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -50,24 +64,26 @@ export default function DeptPanel({ data, refresh, user }: { data: Dashboard; re
     setErr("");
     try {
       const res = await uploadDocument(file, deptId);
-      setMsg(`《${res.file_name}》已进入异步入库队列，作业号 ${res.job_id}。`);
+      setMsg(`《${res.file_name}》正在处理，完成后助手就可以引用。`);
       for (let i = 0; i < 60; i += 1) {
         await new Promise((resolve) => setTimeout(resolve, 1000));
         const job = await getUploadJob(res.job_id);
         if (job.status === "completed") {
-          setMsg(`文档入库完成：检测到 ${job.result?.relations ?? 0} 条跨部门关联，审核单已生成。`);
+          setMsg(`《${res.file_name}》已入库，可在“回答审核”查看测试结果。`);
+          setUploadOpen(false);
+          setSearch("");
+          setPage(0);
           break;
         }
         if (job.status === "failed") {
           throw new Error(job.result?.error || "异步入库失败");
         }
       }
-      e.target.value = "";
-      await loadDocs();
-      refresh();
+      await refresh();
     } catch (ex) {
       setErr(String(ex instanceof Error ? ex.message : ex));
     } finally {
+      e.target.value = "";
       setBusy(false);
     }
   }
@@ -77,6 +93,8 @@ export default function DeptPanel({ data, refresh, user }: { data: Dashboard; re
     setErr("");
     try {
       await createDepartment({ id: nid, name: nname, category: ncat });
+      setDeptId(nid);
+      setPage(0);
       setNid("");
       setNname("");
       await refresh();
@@ -86,24 +104,59 @@ export default function DeptPanel({ data, refresh, user }: { data: Dashboard; re
   }
 
   async function toggleStatus(doc: Document, status: string) {
+    setBusy(true);
+    setMsg("");
+    setErr("");
     try {
       await updateDocumentStatus(doc._id, status);
-      await loadDocs();
-      refresh();
+      await refresh();
     } catch (ex) {
       setErr(String(ex instanceof Error ? ex.message : ex));
+    } finally {
+      setBusy(false);
     }
   }
 
   const depts = data.departments || [];
   const isSuper = !user.dept_id;
 
+  const term = search.trim().toLowerCase();
+  const matches = docs.filter(doc =>
+    [doc.title, doc.source?.file_name].some(value => value?.toLowerCase().includes(term))
+  );
+  const pageSize = 20;
+  const pages = Math.ceil(matches.length / pageSize);
+  const currentPage = Math.min(page, Math.max(0, pages - 1));
+  const visible = matches.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
+
   return (
     <div>
-      <div className={styles.sectionHead}><div><span className={styles.eyebrow}>KNOWLEDGE ASSETS</span><h2>部门与制度事实治理</h2><p>{isSuper ? "创建部门、导入制度并观察从解析到关系发现的完整链路。" : "当前空间只显示和操作本部门资产，跨部门数据由后端强制隔离。"}</p></div></div>
-      <div className={styles.grid}>
-        {isSuper && <div className={styles.card}>
-          <h3>新建部门</h3>
+      <div className={styles.toolbar}>
+        <select aria-label="部门" className={styles.select} disabled={busy || !isSuper}
+          value={deptId} onChange={e => {
+            setDeptId(e.target.value);
+            setPage(0);
+            setMsg("");
+            setErr("");
+          }}>
+          {isSuper && <option value="">全部部门</option>}
+          {depts.map(d => <option key={d._id} value={d._id}>{d.name}</option>)}
+        </select>
+        <input className={styles.input} type="search" aria-label="搜索文档"
+          placeholder="搜索标题或文件名" value={search}
+          onChange={e => { setSearch(e.target.value); setPage(0); }} />
+        <button className={styles.btn} aria-expanded={uploadOpen}
+          onClick={() => setUploadOpen(!uploadOpen)}>
+          {uploadOpen ? "收起上传" : "上传文档"}
+        </button>
+      </div>
+      {uploadOpen && <section className={styles.card}>
+        <h3>{deptId ? `上传至 ${depts.find(d => d._id === deptId)?.name || deptId}` : "请先在上方选择所属部门"}</h3>
+        <p className={styles.muted}>支持 PDF、Word、Markdown、TXT 和 HTML。文件处理完成后立即生效。</p>
+        <input type="file" aria-label="选择制度文件" accept=".pdf,.docx,.md,.txt,.html"
+          onChange={onUpload} disabled={busy || !deptId}/>
+        {isSuper && <details className={styles.newDept}>
+          <summary>新建部门</summary>
           <div className={styles.row} style={{ marginBottom: 8 }}>
             <input className={styles.input} placeholder="ID（如 dept_xxx）" value={nid} onChange={(e) => setNid(e.target.value)} />
             <input className={styles.input} placeholder="名称（如 Procurement）" value={nname} onChange={(e) => setNname(e.target.value)} />
@@ -118,76 +171,53 @@ export default function DeptPanel({ data, refresh, user }: { data: Dashboard; re
               <option value="it">IT</option>
               <option value="sales">业务</option>
             </select>
-            <button className={styles.btn} onClick={onCreateDept} disabled={!nid || !nname}>
+            <button className={styles.btn} onClick={onCreateDept} disabled={busy || !nid || !nname}>
               创建
             </button>
           </div>
-        </div>}
+        </details>}
+      </section>}
 
-        <div className={styles.card}>
-          <h3>上传新文档（自动解析入库）</h3>
-          <div className={styles.row} style={{ marginBottom: 8 }}>
-            <select className={styles.select} value={deptId} onChange={(e) => setDeptId(e.target.value)}>
-              <option value="">选择部门</option>
-              {depts.map((d) => (
-                <option key={d._id} value={d._id}>
-                  {d.name}（{d._id}）
-                </option>
-              ))}
-            </select>
-          </div>
-          <label className={styles.filePicker}><input type="file" accept=".pdf,.docx,.md,.txt,.html" onChange={onUpload} disabled={busy || !deptId} /><span>选择制度文件</span></label>
-          <div className={styles.muted} style={{ marginTop: 8 }}>
-            支持 PDF / Word / Markdown / TXT。上传后自动走 3.2 数据处理 Pipeline，并自动出题发起审核单。
-          </div>
-          {busy && <div className={styles.muted} style={{ marginTop: 8 }}>解析入库中…</div>}
-        </div>
-      </div>
-
-      {msg && <div style={{ marginTop: 12, color: "#003ecb", fontSize: 15 }}>{msg}</div>}
-      {err && <div className={styles.error} style={{ marginTop: 12 }}>{err}</div>}
-
-      <h2 className={styles.title} style={{ marginTop: 24 }}>
-        文档列表（{deptId ? depts.find((d) => d._id === deptId)?.name || deptId : "全部"}）
-      </h2>
-      {docs.length === 0 ? (
-        <div className={styles.empty}>暂无文档，请选择部门并上传</div>
+      {msg && <p role="status">{msg}</p>}
+      {err && <p className={styles.error} role="alert">{err}</p>}
+      {loading ? <p className={styles.muted}>正在加载文档…</p> : !matches.length ? (
+        <div className={styles.empty}>{term ? "没有找到匹配的文档" : "暂无文档，可点击“上传文档”添加制度。"}</div>
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-          {docs.map((doc) => (
-            <div key={doc._id} className={styles.card}>
-              <div className={styles.rowBetween}>
-                <h3>{doc.title}</h3>
-                <div className={styles.row}>
-                  <span className={styles.badge + " " + (doc.status === "active" ? styles.badgeGreen : styles.badgeGray)}>
-                    {doc.status}
-                  </span>
-                  <span className={styles.badge + " " + styles.badgeBlue}>{doc.doc_type || "other"}</span>
-                </div>
-              </div>
-              <div className={styles.muted} style={{ marginBottom: 10 }}>
-                {doc.source?.file_name || doc._id} · 版本 {doc.version || "1.0"} · {doc.chunk_count ?? 0} 切片 · 向量
-                {doc.vector_status === "ready" ? "已就绪" : doc.vector_status}
-              </div>
-
-              <PipelineStages doc={doc} />
-
-              <div className={styles.row} style={{ marginTop: 10 }}>
-                {doc.status !== "archived" && (
-                  <button className={styles.btnGhost + " " + styles.btnSm} onClick={() => toggleStatus(doc, "archived")}>
-                    归档
+        <>
+          <div className={styles.listHead}>
+            <span>共 {matches.length} 份文档</span>
+            {pages > 1 && <div className={styles.row}>
+              <button className={styles.btnGhost} disabled={!currentPage} onClick={() => setPage(currentPage - 1)}>上一页</button>
+              {currentPage + 1} / {pages}
+              <button className={styles.btnGhost} disabled={currentPage + 1 === pages} onClick={() => setPage(currentPage + 1)}>下一页</button>
+            </div>}
+          </div>
+          <div className={styles.documentList}>
+            {visible.map(doc => {
+              const active = doc.status === "active";
+              const status = active ? "已启用" : doc.status === "review" ? "待审核" : "未启用";
+              return (
+                <article key={doc._id}>
+                  <details>
+                    <summary>{doc.title}
+                      <button className={styles.readBtn} onClick={e => { e.preventDefault(); setReadId(doc._id); }}>查看内容</button>
+                    </summary>
+                    <p className={styles.muted}>{doc.source?.file_name || doc._id} · 版本 {doc.version || "1.0"} · {doc.chunk_count ?? 0} 个段落</p>
+                    <PipelineStages doc={doc}/>
+                  </details>
+                  <span className={styles.muted}>{depts.find(d => d._id === doc.dept_id)?.name || doc.dept_id}</span>
+                  <span className={active ? styles.enabled : styles.muted}>{status}</span>
+                  <button className={styles.btnGhost} disabled={busy}
+                    onClick={() => toggleStatus(doc, active ? "draft" : "active")}>
+                    {active ? "停用" : "启用"}
                   </button>
-                )}
-                {doc.status !== "active" && (
-                  <button className={styles.btnGhost + " " + styles.btnSm} onClick={() => toggleStatus(doc, "active")}>
-                    恢复为 active
-                  </button>
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
+                </article>
+              );
+            })}
+          </div>
+        </>
       )}
+      {readId && <DocReader docId={readId} onClose={() => setReadId(null)} />}
     </div>
   );
 }

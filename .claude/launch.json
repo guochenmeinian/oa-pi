@@ -2,22 +2,10 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "oa-pi-backend",
-      "runtimeExecutable": "bash",
-      "runtimeArgs": ["-c", "cd backend && STORAGE_MODE=memory VECTOR_BACKEND=memory PI_AGENT_ENABLED=true PI_AGENT_URL=http://localhost:8110 DEMO_SEED=true .venv/bin/python -m uvicorn app.main:app --port 8010"],
-      "port": 8010
-    },
-    {
-      "name": "oa-pi-agent",
-      "runtimeExecutable": "bash",
-      "runtimeArgs": ["-c", "cd services/pi-agent && set -a && . ../../backend/.env && set +a && PORT=8110 HOST=127.0.0.1 BACKEND_URL=http://localhost:8010 npx tsx src/index.ts"],
-      "port": 8110
-    },
-    {
-      "name": "oa-pi-web",
-      "runtimeExecutable": "bash",
-      "runtimeArgs": ["-c", "cd web && BACKEND_URL=http://localhost:8010 npm run dev -- --port 3010"],
-      "port": 3010
+      "name": "oa-pi",
+      "runtimeExecutable": "docker",
+      "runtimeArgs": ["compose", "-f", "docker-compose.yml", "-f", "docker-compose.dev.yml", "up", "--build"],
+      "port": 3000
     }
   ]
 }

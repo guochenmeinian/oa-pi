@@ -30,7 +30,7 @@ async def _call(coro):
 @hr_router.get("/me", response_model=ApiResponse)
 async def me(request: Request, ctx: UserContext = Depends(require_user_context)):
     """当前员工画像：部门、职级、国家 / 法律实体、角色与能力、可用工具。"""
-    return ApiResponse(data={**ctx.to_dict(), "tools": [t.name for t in tools_for("assistant", ctx)]})
+    return ApiResponse(data={**ctx.to_dict(), "tools": [t.name for t in tools_for("assistant", ctx, include_gated=True)]})
 
 
 @hr_router.get("/payslips", response_model=ApiResponse)

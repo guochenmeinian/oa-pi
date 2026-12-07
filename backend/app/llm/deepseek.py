@@ -10,7 +10,12 @@ from app.llm.client import LLMClient
 
 
 class DeepSeekClient(LLMClient):
+    """主对话客户端：默认用主模型，请求里选了别的模型时按选中的发（见 app.llm.models）。"""
+
+    follows_selection = True
+
     def __init__(self, settings: Settings) -> None:
+        self.settings = settings
         generic = bool(settings.llm_api_key)
         super().__init__(
             base_url=settings.llm_base_url if generic else settings.deepseek_base_url,

@@ -6,29 +6,51 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, Request
 
 from app.api.deps import require_admin, require_user, scope_dept
-from app.api.schemas import ApiResponse, OrganizationMemoryCreate, UserMemoryCreate
+from app.api.schemas import ApiResponse, OrganizationMemoryCreate, UserMemoryCreate, UserMemorySettings
+from app.memory.user_semantic import public_item
 
 router = APIRouter(prefix="/memory", tags=["memory"])
 
 
 @router.get("/me", response_model=ApiResponse)
 async def my_memories(request: Request, user: dict = Depends(require_user)):
-    rows = await request.app.state.container.user_semantic_memory.recall(user["id"], limit=100)
-    return ApiResponse(data=rows)
+    rows = await request.app.state.container.user_semantic_memory.list_items(user["id"])
+    return ApiResponse(data=[public_item(r) for r in rows])
+
+
+@router.get("/me/settings", response_model=ApiResponse)
+async def my_memory_settings(request: Request, user: dict = Depends(require_user)):
+    return ApiResponse(data=await request.app.state.container.user_semantic_memory.get_settings(user["id"]))
+
+
+@router.put("/me/settings", response_model=ApiResponse)
+async def update_memory_settings(body: UserMemorySettings, request: Request, user: dict = Depends(require_user)):
+    try:
+        data = await request.app.state.container.user_semantic_memory.set_settings(
+            user["id"], body.instructions, body.auto_memory)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return ApiResponse(data=data)
 
 
 @router.post("/me", response_model=ApiResponse)
 async def remember_for_me(body: UserMemoryCreate, request: Request, user: dict = Depends(require_user)):
     if not body.consent:
         raise HTTPException(status_code=400, detail="用户长期记忆需要明确同意")
+    memory = request.app.state.container.user_semantic_memory
+    if not body.text.strip() and not body.key:
+        raise HTTPException(status_code=400, detail="记忆内容不能为空")
     try:
-        item = await request.app.state.container.user_semantic_memory.remember(
-            user["id"], body.key, body.value, body.category, source_type="explicit_user",
-            consent=True, actor_id=user["id"],
-        )
+        if body.text.strip():
+            item = await memory.remember_text(user["id"], body.text, "explicit_user", actor_id=user["id"])
+        else:
+            item = await memory.remember(
+                user["id"], body.key, body.value, body.category, source_type="explicit_user",
+                consent=True, actor_id=user["id"],
+            )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    return ApiResponse(data=item)
+    return ApiResponse(data=public_item(item))
 
 
 @router.delete("/me/{memory_id}", response_model=ApiResponse)

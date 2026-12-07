@@ -51,15 +51,10 @@ services/pi-agent/
 | POST | `/v1/agent/run` | 单步结构化 Agent：`agentType`（intent / rewrite / answer / verify）、`systemPrompt`、`prompt`、`outputMode`（text / json）、`timeoutMs`、`traceId`，返回 `data.output` |
 | POST | `/v1/agent/loop` | Function-calling Agent 循环：`runId`、`systemPrompt`、`messages`、`tools`、`maxSteps`、`timeoutMs`，返回 `data.output`（最终答案文本） |
 
-## 本地运行
+## 运行
 
-```bash
-cd services/pi-agent
-npm install
-npm run doctor       # 验证 pi + 对话模型是否可用
-npm run dev          # tsx watch 开发模式（:8100）
-npm run build && npm start   # 生产模式
-```
+在仓库根目录：`make dev` 时容器跑 `tsx watch`，挂载 `src/` 自动重启；`make up` 用编译后的生产镜像。
+`make pi-doctor` 验证 pi + 对话模型是否可用，`make typecheck` 做类型检查。服务只在容器网络内（:8100），由 backend 调用。
 
 ## 环境变量
 

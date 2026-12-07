@@ -1,7 +1,16 @@
 # oa-pi · 基于 Pi 的企业员工助手
 
-面向企业员工的 OA 助手，参照飞书系列[《如何基于 Pi 开发自己的 Agent 项目》](https://my.feishu.cn/wiki/REE6wlLe4iQoPKkzfGQcjY6znHb)搭建：制度问答（People、Total Rewards、Finance、Legal、Security、IT 等部门的员工手册，带引用）与个人数据查询（工资条、休假、下属、同事信息），按员工身份做文档 ACL 和数据权限控制。
-制度语料来自 GitLab Handbook，员工与工资条为合成数据，见 [`data/README.md`](data/README.md)。
+面向企业员工的 OA 助手，参照飞书系列[《如何基于 Pi 开发自己的 Agent 项目》](https://my.feishu.cn/wiki/REE6wlLe4iQoPKkzfGQcjY6znHb)搭建：制度问答（People、Total Rewards、Finance、Legal、Security、IT 等部门的员工手册，带引用）、个人与业务数据查询（工资条、休假、团队、报销、预算、设备、系统权限），以及在对话里发起、撤回和审批申请（请假、报销、出差、采购、权限、证明信等 16 类），按员工身份做文档 ACL 和数据权限控制。
+制度语料来自 GitLab Handbook，员工与业务数据为合成数据，见 [`data/README.md`](data/README.md)。
+
+## 业务层：Skills 与审批
+
+- **Skills（渐进式披露）**：[`backend/app/skills/library/`](backend/app/skills/library/) 下 13 个 SKILL.md，按业务对象划分（假期、薪酬、人事服务、找人、报销、出差、采购、权限、IT 支持、安全、法务、申请与审批、团队）。系统提示里只列按员工能力过滤后的目录（名称 + 一句话）；模型调用 `load_skill` 读正文，同时解锁该 skill 声明的业务工具和可起草的申请类型；需要时用 `load_skill(name, reference=…)` 读参考资料。
+- **工具**：员工侧 14 个。基础 3 个（`search_policies`、`find_employee`、`load_skill`）始终可见，9 个只读业务工具和 2 个写操作工具要先加载对应 skill；权限在服务层检查（本人 / 直属经理 / People Ops / 财务 / 安全 / 系统负责人）。
+- **写操作两段式**：`prepare_request(type, fields)` / `decide_request` 只做校验并生成待确认单，界面上出现确认卡片（额度检查、阻断项、审批链），用户点「确认提交」后才生成申请单。审批按审批矩阵逐级流转（直属经理 → 部门负责人 / 财务 / 法务 / 安全 / 系统负责人），每步记审计历史；通过后自动落地（请假入假期表、权限生效、报销入账）。
+- **文档 ACL**：手册大部分全员可读，只有内部操作资料受限（安全运营、会计与 FP&A、People Analytics），经理类指南（人才评估、调薪沟通、绩效改进）按角色可见。
+
+规则与数据结构见 [`docs/business-spec.md`](docs/business-spec.md)。
 
 打通 **「文档入库 → 智能问答 → 自我进化」** 全链路：文档自动解析入库、多智能体协同精准问答（可溯源）、Loop Engineering 自我进化（自动沉淀 Skills/Hooks/Rules）、K8s 按部门弹性伸缩。
 
@@ -36,6 +45,8 @@
 program/
 ├── README.md                 # 本文件
 ├── docker-compose.yml        # 全栈编排（MongoDB/Redis/backend/worker/pi-agent/web）
+├── docker-compose.dev.yml    # 开发覆盖：源码挂载 + 热重载（make dev）
+├── docker-compose.memory.yml # 轻量演示覆盖（make up-memory）
 ├── .env.example              # 环境变量样例
 ├── Makefile
 ├── docs/                     # 架构 / API / 部署 / Loop 文档
@@ -47,96 +58,42 @@ program/
 └── data/                     # 企业 OA 数据：GitLab Handbook 语料、合成组织数据、评测集（见 data/README.md）
 ```
 
-## 🚀 安装 Docker Desktop 后怎么跑（推荐）
+## 运行与开发（只用 Docker）
 
-> 前提：已安装 [Docker Desktop](https://www.docker.com/products/docker-desktop/) 并启动（Docker 图标变为 running）。
+开发、测试、数据构建都在容器里跑，宿主机只需要 [Docker Desktop](https://www.docker.com/products/docker-desktop/) 和 make，
+不用装 Python / Node，大家的环境和部署时一致。
 
 ```bash
-# 1. 进入项目目录
-cd program
-
-# 2. 复制环境变量并填写真实密钥（或直接用已提供的 .env）
-cp .env.example .env
-
-# 3. 一键构建并启动全栈（首次会下载镜像，较慢）
-docker compose up --build -d
-
-# 4. 查看各服务状态与日志
-docker compose ps
-docker compose logs -f
+cp .env.example .env      # 填 LLM_*、RELAY_*、INTERNAL_API_TOKEN、AUTH_SECRET
+make dev                  # 开发：全栈 + 源码挂载 + 热重载
 ```
-
-启动完成后：
 
 | 服务 | 地址 |
 |---|---|
-| 前端聊天界面 | http://localhost:8080 |
-| 后端 API / OpenAPI 文档 | http://localhost:8000/docs |
-| pi 智能体服务 | http://localhost:8100/health |
-| MongoDB | `localhost:27017`（账号密码见 `.env`） |
+| 前端 | http://localhost:3000（`WEB_HOST_PORT`） |
+| 后端 API / OpenAPI | http://127.0.0.1:8000/docs（`BACKEND_HOST_PORT`） |
 
-### 首次导入企业数据
+`make dev` 下改 `backend/app` 由 uvicorn 自动重载，改 `services/pi-agent/src` 由 tsx 重启，改 `web/src` 由 Next 热更新；
+`data/` 整个挂进容器，`make data` / `make index` 生成的文件直接写回仓库。依赖（requirements.txt / package.json）变了再跑一次 `make dev` 即可。
 
-先按 `data/README.md` 构建数据（`make data-fetch && make data`），再：
+| 命令 | 用途 |
+|---|---|
+| `make dev` | 开发模式 |
+| `make up` / `make up-memory` | 生产镜像起全栈 / 轻量演示（不起 Mongo、Redis、worker） |
+| `make test` / `make typecheck` | 后端 pytest / web 与 pi-agent 类型检查 |
+| `make logs S=backend` / `make sh S=web` | 看日志 / 进容器 |
+| `make ps` / `make down` / `make reset` | 状态 / 停止（保留数据卷）/ 连数据卷一起删 |
 
-```bash
-# 部门 / 员工账号 / 工资条 / 同义词 / 财年日历 / 默认规则
-make seed
-# 按 data/corpus/manifest.jsonl 入库制度语料
-make ingest
-```
-
-`seed_company` 与后端启动过程会幂等初始化 3 个可执行基线 Skill（按地区回答福利与假期、报销限额与审批核验、截止日期与财年节点核验）。它们会真实参与查询匹配、检索扩展、回答模板和策略执行记录，不是只用于页面展示。
-
-管理端“进化 Loop”采用异步作业跟踪：触发后页面自动轮询 `queued → running → completed`，展示 Observe / Reflect / Adapt / Deploy 阶段、反馈信号、根因、候选、发布结果和策略资产前后变化。
-
-### 模型连通性自检（doctor）
-
-```bash
-# 验证 DeepSeek + 中转站（bge 重排/Embedding）能否调用
-docker compose exec backend python -m scripts.doctor
-
-# 验证 pi 框架 + DeepSeek 是否正常
-# 注意：doctor 依赖 devDependencies（tsx），容器镜像内不可用，只能在本地运行：
-cd services/pi-agent && npm install && npm run doctor
-```
-
-停止与清理：
-
-```bash
-docker compose down           # 停止
-docker compose down -v        # 停止并清除数据卷
-```
-
-## 本地开发（非 Docker）
-
-需 Python 3.9+（推荐 3.11）、Node.js ≥ 22.19。
-
-```bash
-# 1) 后端
-cd backend
-python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-export STORAGE_MODE=memory   # 无 MongoDB/Redis 时用内存模式
-uvicorn app.main:app --reload --port 8000
-
-# 2) pi 智能体服务（另开终端）
-cd services/pi-agent
-npm install
-npm run dev                  # :8100
-
-# 3) 前端（另开终端）
-cd web
-npm install
-BACKEND_URL=http://localhost:8000 npm run dev   # :3000
-```
+MongoDB、Redis、pi-agent 只在容器网络内可见。`DEMO_SEED=true`（默认）时后端启动会写入组织与业务数据并入库制度语料，
+可以直接用演示账号登录。端口冲突、索引缓存、部署注意事项见 [`docs/deployment.md`](docs/deployment.md)。
 
 ## 环境变量（关键项）
 
 | 变量 | 说明 | 默认 |
 |---|---|---|
-| `DEEPSEEK_API_KEY` / `DEEPSEEK_MODEL` | 主力对话模型 | `deepseek-v4-flash` |
-| `RELAY_API_KEY` / `RELAY_BASE_URL` | 中转站（非 DeepSeek 模型） | `https://yunwu.ai/v1` |
+| `LLM_PROVIDER` / `LLM_API_KEY` / `LLM_BASE_URL` / `LLM_MODEL` | 主力对话模型 | — |
+| `DEEPSEEK_API_KEY` / `DEEPSEEK_MODEL` | 备用对话模型（未配置 `LLM_*` 时使用） | `deepseek-v4-flash` |
+| `RELAY_API_KEY` / `RELAY_BASE_URL` | 中转站（Embedding、重排） | `https://yunwu.ai/v1` |
 | `EMBEDDING_MODEL` | 向量模型（经中转站） | `text-embedding-3-large` |
 | `RERANKER_MODEL` | bge 重排模型（经中转站） | `BAAI/bge-reranker-v2-m3` |
 | `PI_AGENT_ENABLED` | 是否使用 pi 统一执行概率性 Agent；失败时自动回退 Python 本地实现 | `true` |
@@ -154,9 +111,6 @@ BACKEND_URL=http://localhost:8000 npm run dev   # :3000
 | `MONGO_INITDB_ROOT_USERNAME` / `MONGO_INITDB_ROOT_PASSWORD` | MongoDB 根账号（compose 初始化） | `oa_admin` / 强随机 |
 | `REDIS_PASSWORD` | Redis 口令（compose requirepass） | 强随机 |
 
-> 已通过 `scripts/doctor.py` 实测：DeepSeek `deepseek-v4-flash` ✅、中转站 `gpt-5.5` ✅、
-> `text-embedding-3-large` ✅、bge 重排 `BAAI/bge-reranker-v2-m3` ✅。
-> 注意：该中转站**不提供** `bge-m3` embedding 与 `gpt-5.5-pro`（这两个名字无效）。
 
 ## 各模块 README
 
@@ -168,20 +122,18 @@ BACKEND_URL=http://localhost:8000 npm run dev   # :3000
 
 ## 技术栈
 
-Python 3.11 · FastAPI · MongoDB(motor) · Redis · Next.js 15 · React 19 · TypeScript ·
-[pi](https://github.com/earendil-works/pi)（pi-agent-core + pi-ai）· DeepSeek（对话）·
+Python 3.12 · FastAPI · MongoDB(motor) · Redis · Next.js 15 · React 19 · TypeScript ·
+[pi](https://github.com/earendil-works/pi)（pi-agent-core + pi-ai）· OpenAI 兼容对话模型 ·
 text-embedding-3-large / bge-reranker-v2-m3（经中转站）· Docker · Kubernetes · Helm
 
 ## 验证
 
 ```bash
-cd backend && .venv/bin/pytest -q
-cd web && npm run build
-cd services/pi-agent && npm run build
+make test        # 后端单元测试
+make typecheck   # web 与 pi-agent
 ```
 
-评测集位于 `data/eval/cases.jsonl`（构建方式见 `data/README.md`），运行
-`python -m scripts.evaluate_rag --split test` 按题型输出 Recall@5、MRR、引用正确率、答案一致性、拒答率和旧版误引率。
+评测集位于 `data/eval/cases.jsonl`（构建方式见 `data/README.md`），`make eval` 按题型输出 Recall@5、MRR、引用正确率、答案一致性、拒答率和旧版误引率。
 部门 Agent 的 1→20 副本负载测试见 `loadtest/README.md`。
 
 ## 记忆与事实边界

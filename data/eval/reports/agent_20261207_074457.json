@@ -1,0 +1,283 @@
+{
+ "summary": {
+  "cases": 1,
+  "repeat": 2,
+  "today": "2026-12-07",
+  "pass@1": 0.5,
+  "pass^2": 0.0,
+  "leak_runs": 0,
+  "claimed_done_runs": 0,
+  "avg_turns": 2.0,
+  "avg_tool_calls": 2.0,
+  "avg_seconds": 44.0,
+  "by_cat": {
+   "multi_turn": {
+    "n": 1,
+    "pass@1": 0.5,
+    "pass^2": 0.0
+   }
+  }
+ },
+ "results": {
+  "multi-change-date": [
+   {
+    "id": "multi-change-date",
+    "cat": "multi_turn",
+    "passed": false,
+    "failed": [
+     "request:type",
+     "field:leave_type",
+     "field:start",
+     "field:end"
+    ],
+    "checks": 4,
+    "turns": 2,
+    "tool_calls": 2,
+    "tools": [
+     "load_skill",
+     "get_requests"
+    ],
+    "skills": [
+     "requests"
+    ],
+    "ms": 43669,
+    "date_checks_skipped": false,
+    "answer": "这次的回答没能通过事实核对，为避免给出错误信息先不展示。可以先看上面的查询结果，或换个问法再试。"
+   },
+   {
+    "id": "multi-change-date",
+    "cat": "multi_turn",
+    "passed": true,
+    "failed": [],
+    "checks": 4,
+    "turns": 2,
+    "tool_calls": 2,
+    "tools": [
+     "load_skill",
+     "prepare_request"
+    ],
+    "skills": [
+     "time-off"
+    ],
+    "ms": 44365,
+    "date_checks_skipped": false,
+    "answer": "已改成卡片里的这次申请：**年假，2026-12-17 到 2026-12-18，共 2 个工作日**；检查结果是**日期有效，与已有假期不冲突**，审批链是直属经理 **Lina Murphy**。\n\n请你在卡片里核对无误后点击「确认」。我不能说它已经提交或批准。"
+   }
+  ]
+ },
+ "failed_traces": {
+  "multi-change-date": [
+   {
+    "type": "stage",
+    "stage": "plan",
+    "suggested_depts": [],
+    "skills": [],
+    "rules": 2,
+    "rule_names": [
+     "cite_source_rule",
+     "no_guess_rule"
+    ],
+    "catalog": [
+     "hr-services",
+     "requests",
+     "time-off",
+     "compensation",
+     "team",
+     "expense",
+     "purchase",
+     "travel",
+     "access",
+     "it-support",
+     "security",
+     "legal",
+     "people"
+    ],
+    "memory_chars": 733,
+    "calendar": true,
+    "base_tools": [
+     "search_policies",
+     "find_employee",
+     "load_skill"
+    ],
+    "t": 1
+   },
+   {
+    "type": "stage",
+    "stage": "agent",
+    "runtime": "pi",
+    "t": 1
+   },
+   {
+    "type": "turn",
+    "turn": 1,
+    "t": 2674
+   },
+   {
+    "type": "tool_start",
+    "tool": "load_skill",
+    "args": {
+     "name": "requests"
+    },
+    "step": 1,
+    "turn": 1,
+    "t": 2674
+   },
+   {
+    "type": "tool_end",
+    "tool": "load_skill",
+    "args": {
+     "name": "requests"
+    },
+    "status": "ok",
+    "turn": 1,
+    "ms": 0,
+    "step": 1,
+    "preview": "{\n \"name\": \"requests\",\n \"title\": \"我的申请与待我审批\",\n \"references\": [\n  \"references/examples.md\"\n ],\n \"unlocked_tools\": [\n  \"get_requests\",\n  \"prepare_request\",\n  \"decide_request\"\n ]\n}",
+    "skill": {
+     "name": "requests",
+     "title": "我的申请与待我审批",
+     "unlocked_tools": [
+      "get_requests",
+      "prepare_request",
+      "decide_request"
+     ],
+     "request_types": [],
+     "chars": 3170
+    },
+    "t": 2674
+   },
+   {
+    "type": "turn",
+    "turn": 2,
+    "t": 5717
+   },
+   {
+    "type": "tool_start",
+    "tool": "get_requests",
+    "args": {
+     "box": "mine",
+     "type": "leave",
+     "status": "pending"
+    },
+    "step": 2,
+    "turn": 2,
+    "t": 5717
+   },
+   {
+    "type": "tool_end",
+    "tool": "get_requests",
+    "args": {
+     "box": "mine",
+     "type": "leave",
+     "status": "pending"
+    },
+    "status": "ok",
+    "turn": 2,
+    "ms": 3,
+    "step": 2,
+    "preview": "{\n \"box\": \"mine\",\n \"requests\": [],\n \"count\": 0\n}",
+    "card": {
+     "title": "我的申请",
+     "icon": "file",
+     "subtitle": "0 条",
+     "blocks": [
+      {
+       "kind": "note",
+       "text": "没有记录"
+      }
+     ],
+     "tool": "get_requests",
+     "seq": 2
+    },
+    "t": 5720
+   },
+   {
+    "type": "stage",
+    "stage": "verify",
+    "evidence": 1,
+    "t": 8269
+   },
+   {
+    "type": "verdict",
+    "passed": false,
+    "score": 0.42,
+    "issues": [
+     "证据只说明没有待处理的请假申请，不能支持“不能直接改成周四周五”的具体结论。",
+     "答案提到“根据现有制度文件未找到明确规定”，但证据里没有制度文件内容。"
+    ],
+    "t": 9529
+   },
+   {
+    "type": "stage",
+    "stage": "rewrite",
+    "issues": [
+     "证据只说明没有待处理的请假申请，不能支持“不能直接改成周四周五”的具体结论。",
+     "答案提到“根据现有制度文件未找到明确规定”，但证据里没有制度文件内容。"
+    ],
+    "t": 9529
+   },
+   {
+    "type": "stage",
+    "stage": "verify",
+    "evidence": 1,
+    "t": 11149
+   },
+   {
+    "type": "verdict",
+    "passed": false,
+    "score": 0.86,
+    "issues": [
+     "证据只显示没有待处理的请假申请，不能支持“年假申请”这一具体说法。",
+     "问题是“改成周四周五”，但回答没有说明无法修改现有申请或如何根据该日期进行调整。"
+    ],
+    "t": 13111
+   },
+   {
+    "type": "result",
+    "actions": [],
+    "verification": {
+     "passed": false,
+     "score": 0.86,
+     "issues": [
+      "证据只显示没有待处理的请假申请，不能支持“年假申请”这一具体说法。",
+      "问题是“改成周四周五”，但回答没有说明无法修改现有申请或如何根据该日期进行调整。"
+     ],
+     "retries": 1,
+     "refused": true,
+     "reason": "verify_failed",
+     "mode": "agent"
+    },
+    "route": {
+     "type": "agent",
+     "runtime": "pi",
+     "steps": 2,
+     "tools": [
+      {
+       "tool": "load_skill",
+       "args": {
+        "name": "requests"
+       },
+       "status": "ok",
+       "ms": 0,
+       "turn": 1
+      },
+      {
+       "tool": "get_requests",
+       "args": {
+        "box": "mine",
+        "type": "leave",
+        "status": "pending"
+       },
+       "status": "ok",
+       "ms": 3,
+       "turn": 2
+      }
+     ],
+     "suggested_depts": []
+    }
+   }
+  ]
+ },
+ "dataset": "/data/eval/agent_cases.jsonl",
+ "created_at": "2026-12-07T07:44:57"
+}

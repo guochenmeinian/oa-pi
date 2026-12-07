@@ -4,13 +4,7 @@ import type { Dashboard } from "@/lib/api";
 import styles from "./admin.module.css";
 import { PHASE_DESC, PHASE_LABEL, phaseBadgeClass, phaseLabel } from "./labels";
 
-export default function OverviewPanel({
-  data,
-  refresh,
-}: {
-  data: Dashboard;
-  refresh: () => void;
-}) {
+export default function OverviewPanel({ data }: { data: Dashboard }) {
   const depts = data.departments || [];
   const threshold = data.thresholds?.accuracy ?? 0.8;
   const minSamples = data.thresholds?.min_samples ?? 5;
@@ -27,7 +21,7 @@ export default function OverviewPanel({
         <div className={styles.card}>
           <div className={styles.metric}>
             <span className={styles.metricValue}>{data.trace_count}</span>
-            <span className={styles.metricLabel}>问答 Trace 数（Execute）</span>
+            <span className={styles.metricLabel}>问答记录</span>
           </div>
         </div>
         <div className={styles.card}>
@@ -45,7 +39,7 @@ export default function OverviewPanel({
         <div className={styles.card}>
           <div className={styles.metric}>
             <span className={styles.metricValue}>{data.skills?.length ?? 0}</span>
-            <span className={styles.metricLabel}>Skills（已沉淀）</span>
+            <span className={styles.metricLabel}>助手技能数</span>
           </div>
         </div>
         <div className={styles.card}>
@@ -58,17 +52,15 @@ export default function OverviewPanel({
         </div>
       </div>
 
-      <h2 className={styles.title}>Loop 渐进退出（Human Fade-out）</h2>
+      <h2 className={styles.title}>部门审核进度</h2>
       <div className={styles.row} style={{ marginBottom: 12 }}>
         <span className={styles.badge + " " + styles.badgeBlue}>
           全局阶段：{phaseLabel(data.loop_phase_global)}
         </span>
         <span className={styles.muted}>
-          退出阈值：正确率 ≥ {Math.round(threshold * 100)}% 且样本 ≥ {minSamples}
+          转为抽查的条件：正确率 ≥ {Math.round(threshold * 100)}% 且样本 ≥ {minSamples}
         </span>
-        <button className={styles.btnGhost + " " + styles.btnSm} onClick={refresh}>
-          刷新
-        </button>
+
       </div>
 
       <div className={styles.grid2}>
@@ -81,7 +73,7 @@ export default function OverviewPanel({
             <div key={d._id} className={styles.card}>
               <div className={styles.rowBetween}>
                 <h3>{d.name}</h3>
-                <span className={styles.badge + " " + phaseBadgeClass(phase)}>{phaseLabel(phase)}</span>
+                <span className={styles.badge + " " + phaseBadgeClass(phase)}>{phase === "human_out_of_loop" ? "抽查" : "逐单审核"}</span>
               </div>
               <div className={styles.muted} style={{ marginBottom: 8 }}>
                 正确率 {Math.round(acc * 100)}% · 样本 {stats.total} · 文档 {d.doc_count} · 冲突 {d.conflict_count}
@@ -97,11 +89,11 @@ export default function OverviewPanel({
               </div>
               <div className={styles.muted} style={{ marginTop: 6 }}>
                 目标 {Math.round(threshold * 100)}%
-                {stats.total < minSamples ? ` · 还差 ${minSamples - stats.total} 个样本进入环外` : ""}
+                {stats.total < minSamples ? ` · 还差 ${minSamples - stats.total} 道审核题` : ""}
               </div>
-              {d.fade_out && (
+              {phase === "human_out_of_loop" && d.fade_out && (
                 <div className={styles.muted} style={{ marginTop: 6, color: "#003ecb" }}>
-                  ✅ 已于 {d.fade_out.achieved_at?.slice(0, 10)} 退出人工审核
+                  ✅ 自 {d.fade_out.achieved_at?.slice(0, 10)} 起抽查
                 </div>
               )}
             </div>
@@ -110,7 +102,7 @@ export default function OverviewPanel({
       </div>
 
       <h2 className={styles.title} style={{ marginTop: 24 }}>
-        Loop 阶段说明
+        全局策略生效方式
       </h2>
       <div className={styles.phaseRow}>
         {(["human_in_loop", "human_on_loop", "human_out_of_loop"] as const).map((p) => (

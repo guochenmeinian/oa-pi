@@ -1,0 +1,19 @@
+# 轻量演示覆盖文件：memory 存储 + 内存向量，不启动 MongoDB / Redis / worker。
+# 数据只在 backend 进程内，重启即丢失；启动时 DEMO_SEED 从 data/org + data/corpus 重新灌入（命中 data/index 缓存时很快）。
+#
+#   docker compose -f docker-compose.yml -f docker-compose.memory.yml up -d --build
+#   （或 make up-memory）
+services:
+  backend:
+    environment:
+      STORAGE_MODE: memory
+      VECTOR_BACKEND: memory
+    depends_on: !reset {}
+
+  # 放进一个不会被激活的 profile，等于在本模式下禁用
+  mongodb:
+    profiles: ["deploy"]
+  redis:
+    profiles: ["deploy"]
+  worker:
+    profiles: ["deploy"]

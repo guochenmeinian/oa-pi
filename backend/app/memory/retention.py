@@ -35,7 +35,7 @@ class MemoryRetentionManager:
         report: dict[str, int] = {}
         for collection in (
             "conversation_events", "conversation_summaries", "user_memory_items",
-            "memory_candidates", "memory_usage", "user_profiles",
+            "memory_candidates", "memory_usage", "user_profiles", "user_instructions",
         ):
             rows = await self.store.find(collection, {"user_id": user_id})
             for row in rows:

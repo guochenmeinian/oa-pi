@@ -58,7 +58,7 @@ spec:
             - name: DEPT_AGENTS_ENABLED
               value: "false"
             - name: MODEL_NAME
-              value: {{ $.Values.model.deepseekModel | quote }}
+              value: {{ $.Values.model.llmModel | quote }}
           resources:
             {{- toYaml $dept.resources | nindent 12 }}
 ---

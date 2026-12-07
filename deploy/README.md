@@ -24,9 +24,9 @@ deploy/
         └── templates/
 ```
 
-## 1. Docker（本地，推荐）
+## 1. Docker Compose（开发与单机部署）
 
-见项目根目录 `docker-compose.yml` 与根 `README.md`。
+开发用 `make dev`，单机部署用 `make up`，见根 `README.md` 与 [`docs/deployment.md`](../docs/deployment.md)。
 
 ## 2. Kubernetes 原生部署
 
@@ -50,7 +50,8 @@ kubectl apply -f deploy/k8s/ingress.yaml
 
 ```bash
 helm install oa-pi deploy/helm/oa-pi -n oa-pi --create-namespace \
-  --set secrets.deepseekApiKey=sk-... \
+  --set secrets.llmApiKey=sk-... \
+  --set model.llmBaseUrl=https://<gateway>/v1 --set model.llmModel=<model> \
   --set secrets.relayApiKey=sk-... \
   --set secrets.authSecret=<强随机值> \
   --set secrets.internalApiToken=<强随机值> \
@@ -107,5 +108,5 @@ Python 负责控制平面，pi 负责统一概率性 Agent 执行。服务拓扑
 | pi Agent Runtime（Node/TS） | `pi-agent.yaml` + `../services/pi-agent/Dockerfile` |
 | Next.js 前端 | `../web/Dockerfile` |
 
-本地全栈一键启动见根 `docker-compose.yml`（已包含 mongodb/redis/backend/pi-agent/web）。
+单机全栈见根 `docker-compose.yml`（mongodb / redis / backend / worker / pi-agent / web）。
 生产默认部署 pi Runtime；服务不可用时 Python 自动降级到本地 Agent。所有执行接口要求内部 Token。

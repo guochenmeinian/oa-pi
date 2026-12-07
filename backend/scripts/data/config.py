@@ -67,18 +67,29 @@ def depts_in_scope(scope: str) -> list[dict]:
     return [d for d in DEPARTMENTS if SCOPE_ORDER[d["scope"]] <= limit]
 
 
-# 访问控制（模拟规则，GitLab 原文是公开的）：路径前缀 → 可见部门。
-# 未命中的文档全员可见（acl = ["all"]）。
-# 选的都是部门内部操作手册（团队流程、系统管理），不是全员都要看的制度。
+# 访问控制（模拟规则，GitLab 原文是公开的）：路径前缀 → 可见范围，未命中的文档全员可见（acl = ["all"]）。
+# 文档 ACL：手册绝大部分是全员可读的公开制度，只有真正的内部操作资料才限制。
+# 取值：部门 id（dept_*）或角色（role:manager 等，见 employees.roles）；命中任意一项即可读。按顺序匹配，先写更具体的路径。
 ACL_RULES: list[tuple[str, list[str]]] = [
-    ("security/security-operations/", ["dept_security"]),
-    ("finance/accounts-payable/", ["dept_finance"]),
-    ("finance/accounting/", ["dept_finance"]),
-    ("finance/financial-planning-and-analysis/", ["dept_finance"]),
-    ("people-group/people-ops-tech-analytics/", ["dept_people", "dept_total_rewards"]),
-    ("people-group/offboarding/", ["dept_people", "dept_total_rewards"]),
-    ("legal/legacy/", ["dept_legal"]),
-    ("business-technology/enterprise-applications/", ["dept_it"]),
+    # 安全：员工上报事件要用的页面（找 on-call、严重级别）公开；红队、威胁情报、检测规则、内部应急手册只给安全团队
+    ("security/security-operations/sirt/engaging-security-on-call", ["all"]),
+    ("security/security-operations/sirt/severity-matrix", ["all"]),
+    ("security/security-operations/trustandsafety/", ["all"]),
+    ("security/security-operations/", ["dept_security", "role:security"]),
+    # 财务：会计、财务计划（含人头预算）、应付账款内部流程只给财务；员工用的公司卡说明公开
+    ("finance/accounts-payable/corp-credit-cards", ["all"]),
+    ("finance/accounts-payable/", ["dept_finance", "role:finance_ops"]),
+    ("finance/accounting/", ["dept_finance", "role:finance_ops"]),
+    ("finance/financial-planning-and-analysis/", ["dept_finance", "role:finance_ops"]),
+    # 人事：员工数据分析与数据治理只给 People Ops；离职操作流程给经理和 People Ops（离职 FAQ 公开）
+    ("people-group/people-ops-tech-analytics/", ["dept_people", "role:people_ops"]),
+    ("people-group/offboarding/faq", ["all"]),
+    ("people-group/offboarding/", ["role:manager", "role:people_ops"]),
+    # 经理用的人才评估、调薪沟通、绩效改进指南：经理、People Ops、Total Rewards 可读
+    ("people-group/talent-assessment", ["role:manager", "role:people_ops", "dept_total_rewards"]),
+    ("people-group/promotion-document-style-guide", ["role:manager", "role:people_ops", "dept_total_rewards"]),
+    ("leadership/compensation-review-conversations", ["role:manager", "role:people_ops", "dept_total_rewards"]),
+    ("leadership/underperformance", ["role:manager", "role:people_ops"]),
 ]
 
 # 评测抽样的部门权重：按员工实际提问频率加权，人事、福利、财务问题占多数。

@@ -2,13 +2,15 @@
 
 import { useEffect, useMemo, useState } from "react";
 import {
-  listPayslips, listTimeOff, myReports,
-  type EmployeeProfile, type EmployeePublic, type Payslip, type TimeOffRecord, type TimeOffSummary,
+  ApiError, listApprovals, listPayslips, listTimeOff, myReports,
+  type EmployeeProfile, type EmployeePublic, type OARequest, type Payslip, type TimeOffRecord, type TimeOffSummary,
 } from "@/lib/api";
+import { APPROVER_ROLES } from "@/lib/requests";
 import Icon from "./Icon";
+import { ApprovalsTab, RequestsTab } from "./Requests";
 import styles from "./MyHR.module.css";
 
-type Tab = "payslips" | "timeoff" | "team";
+type Tab = "payslips" | "timeoff" | "team" | "requests" | "approvals";
 
 const num = (v: number, d = 2) => v.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
 const money = (cur: string, v: number) => `${cur} ${num(v)}`;
@@ -108,6 +110,19 @@ export default function MyHR({ profile, onClose, onAsk }: { profile: EmployeePro
   const [error, setError] = useState("");
   const year = 2026;
 
+  // 审批：有审批角色才显示；没有角色但队列里确有待办（如系统负责人）也显示。403 视为无权限。
+  const hasApproverRole = profile.roles.some(r => APPROVER_ROLES.includes(r)) || profile.capabilities.includes("approvals:inbox");
+  const [approvals, setApprovals] = useState<OARequest[] | null>(null);
+  const [approvalsError, setApprovalsError] = useState("");
+  const [approvalsDenied, setApprovalsDenied] = useState(false);
+  useEffect(() => {
+    listApprovals().then(setApprovals).catch(e => {
+      if (e instanceof ApiError && (e.status === 403 || e.status === 404)) setApprovalsDenied(true);
+      else setApprovalsError(e instanceof Error ? e.message : String(e));
+    });
+  }, []);
+  const showApprovals = !approvalsDenied && (hasApproverRole || (approvals?.length ?? 0) > 0);
+
   useEffect(() => {
     setError("");
     const fail = (e: unknown) => setError(e instanceof Error ? e.message : String(e));
@@ -153,6 +168,12 @@ export default function MyHR({ profile, onClose, onAsk }: { profile: EmployeePro
           <button className={tab === "payslips" ? styles.active : ""} onClick={() => setTab("payslips")}><Icon name="file" size={15} />工资条</button>
           <button className={tab === "timeoff" ? styles.active : ""} onClick={() => setTab("timeoff")}><Icon name="clock" size={15} />休假</button>
           {isManager && <button className={tab === "team" ? styles.active : ""} onClick={() => setTab("team")}><Icon name="agent" size={15} />团队<b>{profile.direct_reports.length}</b></button>}
+          <button className={tab === "requests" ? styles.active : ""} onClick={() => setTab("requests")}><Icon name="file" size={15} />申请</button>
+          {showApprovals && (
+            <button className={tab === "approvals" ? styles.active : ""} onClick={() => setTab("approvals")}>
+              <Icon name="inbox" size={15} />审批{approvals && approvals.length > 0 && <b key={approvals.length} className={styles.countBadge}>{approvals.length}</b>}
+            </button>
+          )}
         </nav>
 
         {error && <div className={styles.error}>{error}</div>}
@@ -242,6 +263,12 @@ export default function MyHR({ profile, onClose, onAsk }: { profile: EmployeePro
               );
             })}
           </div>
+        )}
+        {tab === "requests" && <RequestsTab onAsk={onAsk ? ask : undefined} />}
+
+        {tab === "approvals" && showApprovals && (
+          <ApprovalsTab items={approvals} error={approvalsError}
+            onDecided={id => setApprovals(xs => xs?.filter(x => x._id !== id) ?? xs)} />
         )}
       </section>
     </div>

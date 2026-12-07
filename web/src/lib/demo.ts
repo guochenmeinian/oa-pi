@@ -31,13 +31,8 @@ export const PERSONAS: Persona[] = [
     can: ["任何人的工资条", "任何人的休假", "People 内部手册"], cannot: [],
   },
   {
-    user: "finance_admin", pass: "admin123", name: "Finance 管理员", role: "部门管理员",
-    detail: "管理 Finance 文档与审核", initials: "FA", admin: true,
-    can: ["上传与下线文档", "审核工单"], cannot: ["个人人事数据"],
-  },
-  {
-    user: "admin", pass: "admin123", name: "系统管理员", role: "系统管理员",
-    detail: "全局配置、评测与自我改进闭环", initials: "SA", admin: true,
+    user: "admin", pass: "admin123", name: "Admin", role: "管理员",
+    detail: "全局配置、评测与自我改进闭环", initials: "A", admin: true,
     can: ["全部部门文档", "trace 与坏案例", "规则 / Skill 审批"], cannot: ["个人人事数据"],
   },
 ];

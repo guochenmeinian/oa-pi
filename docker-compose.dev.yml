@@ -1,0 +1,71 @@
+# 开发覆盖文件：在全栈编排基础上挂载源码、开热重载。日常开发只用这个（make dev），大家的环境完全一致。
+#
+#   make dev                    # = docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build -V
+#
+# - backend / worker：挂载 backend/ 源码，uvicorn --reload；装了 pytest，make test 在容器里跑
+# - pi-agent：挂载 src/，tsx watch
+# - web：挂载 web/，next dev（HMR）
+# - 整个 data/ 读写挂载到 /data，make data / make index 在容器里生成数据，直接写回仓库
+# node_modules / .next 用匿名卷，不和宿主机混用（宿主机不需要装 Node / Python）；
+# 依赖变更后 make dev 会重建镜像，-V 让匿名卷用新镜像里的 node_modules 重新初始化。
+services:
+  backend:
+    build:
+      args:
+        INSTALL_DEV: "true"
+    image: oa-pi-backend:dev
+    restart: "no"
+    command: ["sh", "-c", "python -m scripts.wait_for_deps && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload --reload-dir app"]
+    volumes: !override
+      - ./backend/app:/app/app
+      - ./backend/scripts:/app/scripts
+      - ./backend/tests:/app/tests
+      - ./backend/conftest.py:/app/conftest.py
+      - ./backend/pyproject.toml:/app/pyproject.toml
+      - ./data:/data
+      - upload_data:/data/uploads
+
+  worker:
+    image: oa-pi-backend:dev
+    restart: "no"
+    volumes: !override
+      - ./backend/app:/app/app
+      - ./backend/scripts:/app/scripts
+      - ./backend/tests:/app/tests
+      - ./backend/conftest.py:/app/conftest.py
+      - ./backend/pyproject.toml:/app/pyproject.toml
+      - ./data:/data
+      - upload_data:/data/uploads
+
+  pi-agent:
+    build:
+      target: build
+    image: oa-pi-agent:dev
+    restart: "no"
+    command: ["npx", "tsx", "watch", "src/index.ts"]
+    environment:
+      NODE_ENV: development
+    volumes:
+      - ./services/pi-agent:/app
+      - /app/node_modules
+
+  web:
+    build:
+      target: deps
+    image: oa-pi-web:dev
+    restart: "no"
+    command: ["npm", "run", "dev", "--", "--hostname", "0.0.0.0", "--port", "3000"]
+    environment:
+      NODE_ENV: development
+      NEXT_TELEMETRY_DISABLED: "1"
+      # dev 模式下 next.config.mjs 的反向代理在运行期读取
+      BACKEND_URL: http://backend:8000
+    volumes:
+      - ./web:/app
+      - /app/node_modules
+      - /app/.next
+    healthcheck:
+      disable: true
+    depends_on: !override
+      backend:
+        condition: service_started

@@ -24,6 +24,8 @@ COLLECTIONS = (
     "rules",
     "feedback",
     "traces",
+    "run_logs",
+    "llm_calls",
     "glossary",
     "user_profiles",
     "dept_memory",
@@ -52,6 +54,19 @@ COLLECTIONS = (
     "compensation",
     "payslips",
     "time_off",
+    # 业务数据（scripts.data.build_business 生成，seed_company 写入）与待确认单
+    "policy_limits",
+    "expense_claims",
+    "requests",
+    "assets",
+    "systems",
+    "access_grants",
+    "it_tickets",
+    "budgets",
+    "equity_grants",
+    "vendors",
+    "onboarding_tasks",
+    "pending_actions",
 )
 
 

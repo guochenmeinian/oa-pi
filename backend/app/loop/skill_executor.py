@@ -77,7 +77,7 @@ class SkillExecutor:
                 if template and template != "default":
                     plan.instructions.append(f"Structure the answer as: {template}.")
             elif kind == "call_tool" and params.get("tool") == "calendar_lookup":
-                plan.instructions.append("For dates or deadlines, call get_fiscal_calendar and state which date the answer relies on.")
+                plan.instructions.append("For dates or deadlines, use the fiscal calendar in the system prompt and state which date the answer relies on.")
         for rubric in skill.get("rubric_rules") or []:
             plan.instructions.append(str(rubric))
 

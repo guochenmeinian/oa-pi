@@ -197,16 +197,7 @@ def test_dept_keywords_use_word_boundaries():
     assert match_departments("benefits in Canada")[0] == ["dept_total_rewards"]
 
 
-# ---------- 元问题 / 相关性门槛 / 无 LLM 降级 ----------
-def test_meta_classify():
-    from app.oa import meta  # noqa: PLC0415
-    for q in ["你能做点啥", "你能做什么？", "what can you do", "你是谁", "你好", "Hi!", "谢谢"]:
-        assert meta.classify(q) is not None, q
-    for q in ["What is the hotel limit for business travel?", "hi, how do I expense a laptop?", "上个月工资多少",
-              "帮助我了解一下 parental leave 在英国怎么算，需要提前多久申请？"]:
-        assert meta.classify(q) is None, q
-
-
+# ---------- 相关性门槛 / 无 LLM 降级 ----------
 def test_relevance_gate():
     from app.retrieval.relevance import filter_relevant  # noqa: PLC0415
     chunks = [{"content": "OWASP Top 10 2017 (Optional)"},
@@ -217,11 +208,8 @@ def test_relevance_gate():
 
 
 @pytest.mark.asyncio
-async def test_orchestrator_meta_and_no_evidence(org):
+async def test_orchestrator_no_evidence(org):
     c, ctx = org
-    r = await c.orchestrator.answer("你能做点啥", user_id=ctx["E1"].user_id, user_ctx=ctx["E1"])
-    assert r["route"]["type"] == "meta" and "工资条" in r["answer"] and "下属" in r["answer"]
-    assert r["citations"] == []
     # 语料为空 / 无关：应拒答，不能把无关条款当作已验证回答
     r = await c.orchestrator.answer("How many moons does Jupiter have?", user_id=ctx["E2"].user_id, user_ctx=ctx["E2"])
     assert r["route"]["type"] == "rag" and r["citations"] == [] and "未找到" in r["answer"]

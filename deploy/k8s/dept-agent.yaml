@@ -53,7 +53,7 @@ spec:
             - name: DEPT_ID
               value: "dept_finance"
             - name: MODEL_NAME
-              value: "deepseek-v4-flash"
+              value: "your-chat-model"
             - name: STORAGE_MODE
               value: "mongo"
             - name: VECTOR_BACKEND
@@ -64,11 +64,17 @@ spec:
               value: "true"
             - name: PI_AGENT_URL
               value: "http://pi-agent:8100"
-            - name: DEEPSEEK_API_KEY
+            - name: LLM_PROVIDER
+              value: "openai-compatible"
+            - name: LLM_BASE_URL
+              value: "https://your-openai-compatible-gateway/v1"
+            - name: LLM_MODEL
+              value: "your-chat-model"
+            - name: LLM_API_KEY
               valueFrom:
                 secretKeyRef:
                   name: oa-pi-secrets
-                  key: DEEPSEEK_API_KEY
+                  key: LLM_API_KEY
             - name: RELAY_API_KEY
               valueFrom:
                 secretKeyRef:

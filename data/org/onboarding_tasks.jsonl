@@ -1,0 +1,32 @@
+{"id": "ONB-E0400-01", "emp_id": "E0400", "task": "签署劳动合同与保密协议", "owner": "employee", "due": "2026-11-16", "status": "done"}
+{"id": "ONB-E0400-02", "emp_id": "E0400", "task": "完成 Workday 个人资料", "owner": "employee", "due": "2026-11-18", "status": "done"}
+{"id": "ONB-E0400-03", "emp_id": "E0400", "task": "领取笔记本并完成 Okta / MFA 设置", "owner": "it", "due": "2026-11-17", "status": "done"}
+{"id": "ONB-E0400-04", "emp_id": "E0400", "task": "开通 Slack / Google Workspace / GitLab.com", "owner": "it", "due": "2026-11-17", "status": "done"}
+{"id": "ONB-E0400-05", "emp_id": "E0400", "task": "安排入职伙伴（onboarding buddy）", "owner": "manager", "due": "2026-11-18", "status": "done"}
+{"id": "ONB-E0400-06", "emp_id": "E0400", "task": "完成安全意识培训", "owner": "employee", "due": "2026-11-23", "status": "done"}
+{"id": "ONB-E0400-07", "emp_id": "E0400", "task": "完成 Code of Business Conduct 确认", "owner": "employee", "due": "2026-11-30", "status": "done"}
+{"id": "ONB-E0400-08", "emp_id": "E0400", "task": "首月 1:1 回顾", "owner": "manager", "due": "2026-12-16", "status": "open"}
+{"id": "ONB-E0401-01", "emp_id": "E0401", "task": "签署劳动合同与保密协议", "owner": "employee", "due": "2026-10-19", "status": "open"}
+{"id": "ONB-E0401-02", "emp_id": "E0401", "task": "完成 Workday 个人资料", "owner": "employee", "due": "2026-10-21", "status": "open"}
+{"id": "ONB-E0401-03", "emp_id": "E0401", "task": "领取笔记本并完成 Okta / MFA 设置", "owner": "it", "due": "2026-10-20", "status": "done"}
+{"id": "ONB-E0401-04", "emp_id": "E0401", "task": "开通 Slack / Google Workspace / GitLab.com", "owner": "it", "due": "2026-10-20", "status": "done"}
+{"id": "ONB-E0401-05", "emp_id": "E0401", "task": "安排入职伙伴（onboarding buddy）", "owner": "manager", "due": "2026-10-21", "status": "done"}
+{"id": "ONB-E0401-06", "emp_id": "E0401", "task": "完成安全意识培训", "owner": "employee", "due": "2026-10-26", "status": "done"}
+{"id": "ONB-E0401-07", "emp_id": "E0401", "task": "与经理确定 30/60/90 天目标", "owner": "manager", "due": "2026-11-02", "status": "done"}
+{"id": "ONB-E0401-08", "emp_id": "E0401", "task": "福利登记与工资账户确认", "owner": "people_ops", "due": "2026-10-29", "status": "open"}
+{"id": "ONB-E0402-01", "emp_id": "E0402", "task": "签署劳动合同与保密协议", "owner": "employee", "due": "2026-11-02", "status": "done"}
+{"id": "ONB-E0402-02", "emp_id": "E0402", "task": "完成 Workday 个人资料", "owner": "employee", "due": "2026-11-04", "status": "done"}
+{"id": "ONB-E0402-03", "emp_id": "E0402", "task": "领取笔记本并完成 Okta / MFA 设置", "owner": "it", "due": "2026-11-03", "status": "done"}
+{"id": "ONB-E0402-04", "emp_id": "E0402", "task": "开通 Slack / Google Workspace / GitLab.com", "owner": "it", "due": "2026-11-03", "status": "done"}
+{"id": "ONB-E0402-05", "emp_id": "E0402", "task": "安排入职伙伴（onboarding buddy）", "owner": "manager", "due": "2026-11-04", "status": "open"}
+{"id": "ONB-E0402-06", "emp_id": "E0402", "task": "完成安全意识培训", "owner": "employee", "due": "2026-11-09", "status": "open"}
+{"id": "ONB-E0402-07", "emp_id": "E0402", "task": "完成 Code of Business Conduct 确认", "owner": "employee", "due": "2026-11-16", "status": "done"}
+{"id": "ONB-E0402-08", "emp_id": "E0402", "task": "首月 1:1 回顾", "owner": "manager", "due": "2026-12-02", "status": "done"}
+{"id": "ONB-E0403-01", "emp_id": "E0403", "task": "签署劳动合同与保密协议", "owner": "employee", "due": "2026-11-30", "status": "done"}
+{"id": "ONB-E0403-02", "emp_id": "E0403", "task": "完成 Workday 个人资料", "owner": "employee", "due": "2026-12-02", "status": "done"}
+{"id": "ONB-E0403-03", "emp_id": "E0403", "task": "领取笔记本并完成 Okta / MFA 设置", "owner": "it", "due": "2026-12-01", "status": "open"}
+{"id": "ONB-E0403-04", "emp_id": "E0403", "task": "开通 Slack / Google Workspace / GitLab.com", "owner": "it", "due": "2026-12-01", "status": "done"}
+{"id": "ONB-E0403-05", "emp_id": "E0403", "task": "安排入职伙伴（onboarding buddy）", "owner": "manager", "due": "2026-12-02", "status": "done"}
+{"id": "ONB-E0403-06", "emp_id": "E0403", "task": "完成安全意识培训", "owner": "employee", "due": "2026-12-07", "status": "open"}
+{"id": "ONB-E0403-07", "emp_id": "E0403", "task": "与经理确定 30/60/90 天目标", "owner": "manager", "due": "2026-12-14", "status": "open"}
+{"id": "ONB-E0403-08", "emp_id": "E0403", "task": "福利登记与工资账户确认", "owner": "people_ops", "due": "2026-12-10", "status": "open"}

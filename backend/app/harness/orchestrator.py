@@ -4,7 +4,7 @@
   Agent 路径（配置了对话模型）
             Python 控制面准备上下文：用户画像、Rules、命中的 Skills、Hook 建议部门、记忆
             → Function-calling Agent 循环（pi 运行时，失败回退 Python 原生循环）
-              模型自主调用 search_policies / get_payslip / list_time_off / list_direct_reports / find_employee …
+              模型自主调用 search_policies / find_employee / load_skill，加载 skill 后再调业务工具 …
               工具白名单按用户能力生成，数据级权限由 HRService 与文档 ACL 再校验
             → Verifier 用检索证据 + 工具返回核对答案 → 不通过带意见重写一次 → 仍不通过则拒答
   离线路径（未配置对话模型）
@@ -17,11 +17,14 @@ import asyncio
 import re
 import time
 import uuid
-from datetime import datetime, timezone
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
 from typing import Any, AsyncIterator, Optional
 
 from app.config import Settings, chat_llm_configured
+from app.llm import models as llm_models
 from app.harness import agent_runner, toolkit
+from app.llm import usage
 from app.harness.agent_prompt import agent_intent_type, build_agent_prompt, renumber_citations
 from app.harness.base import Intent
 from app.harness.agents.answer_agent import REFUSAL, AnswerAgent
@@ -43,8 +46,8 @@ from app.memory.working import WorkingMemory
 from app.memory.episodic import EpisodicMemory
 from app.memory.organization import OrganizationMemory
 from app.memory.context_builder import MemoryContext, MemoryContextBuilder
-from app.oa import meta
 from app.retrieval.relevance import filter_relevant
+from app.skills.registry import visible_skills
 from app.oa.context import UserContext
 from app.oa.tool_agent import ToolAgent
 from app.storage.store import DataStore
@@ -55,7 +58,23 @@ logger = get_logger(__name__)
 
 MAX_VERIFY_RETRY = 2
 CITE_NUM = re.compile(r"\s*\[\d+\]")
-DATA_TOOLS = {"get_payslip", "list_time_off", "list_direct_reports"}
+NON_DATA_TOOLS = {"search_policies", "find_employee", "load_skill"}
+# 个人 / 业务数据工具：结果来自 HR 与业务系统，而不是手册
+DATA_TOOLS = {t.name for t in toolkit.TOOLS if t.scope == "assistant"} - NON_DATA_TOOLS
+
+
+
+@dataclass
+class AgentContext:
+    """一次 agent 运行的输入：系统提示、消息、工具运行上下文，以及给前端"理解问题"阶段的 plan 事件。"""
+    run: toolkit.ToolRun
+    system: str
+    messages: list[dict[str, Any]]
+    plan: dict[str, Any]
+    suggested: list[str]
+    matched_skills: list[dict[str, Any]]
+    skill_plan: Any
+    memory: MemoryContext
 
 
 class Orchestrator:
@@ -106,6 +125,7 @@ class Orchestrator:
         self.dept_agent_client = dept_agent_client
         self.tool_agent = tool_agent
         self.pi_runtime = pi_runtime
+        self._background: set[asyncio.Task] = set()
         self.container: Any = None  # 由 build_container 注入，供工具 handler 访问 HR / 检索 / 存储
 
     async def answer(
@@ -118,18 +138,14 @@ class Orchestrator:
         user_ctx: Optional[UserContext] = None,
     ) -> dict[str, Any]:
         session_id = session_id or uuid.uuid4().hex
-        started = time.perf_counter()
+        with usage.scope(session_id=session_id, user_id=user_id):  # 这次回答里的所有模型调用都记到这个会话 / 用户
+            return await self._answer(query, session_id, user_id, dept_ids, external_memory_context, user_ctx)
 
-        # 元问题路径：问候 / 能力 / 身份 / 致谢，没有制度依据可查，直接按用户权限说明能做什么
-        meta_kind = meta.classify(query)
-        if meta_kind is not None:
-            tools = [t.name for t in toolkit.tools_for("assistant", user_ctx)] if user_ctx and user_ctx.emp_id else []
-            await self.working_memory.append_message(session_id, "user", query)
-            await self.episodic_memory.append_event(session_id, user_id, "user_message", query)
-            reply = Answer(content=meta.answer(meta_kind, query, user_ctx, tools), confidence=1.0,
-                           verification={"passed": True, "mode": "meta", "kind": meta_kind})
-            await self._finalize(session_id, user_id, query, reply, "meta", [], started)
-            return self._to_response(session_id, reply, [], "meta", route={"type": "meta", "kind": meta_kind})
+    async def _answer(
+        self, query: str, session_id: str, user_id: str, dept_ids: Optional[list[str]],
+        external_memory_context: str, user_ctx: Optional[UserContext],
+    ) -> dict[str, Any]:
+        started = time.perf_counter()
 
         if self.container is not None and chat_llm_configured(self.settings) and not self.settings.dept_id:
             return await self._answer_agentic(query, session_id, user_id, dept_ids, external_memory_context,
@@ -292,6 +308,60 @@ class Orchestrator:
         await self.memory_context_builder.record_usage(memory_context, session_id, trace_id, user_id)
         return self._to_response(session_id, answer, chunks, intent.type, route=route)
 
+    async def assemble_context(
+        self, query: str, session_id: str, user_id: str, dept_ids: Optional[list[str]],
+        external_memory_context: str, user_ctx: Optional[UserContext], previous: list[dict[str, Any]],
+    ) -> "AgentContext":
+        """控制面：确定性地组装 agent 的全部输入（不调模型）。
+
+        部门提示（关键词 + Hook）→ 规则 → 经验 Skill → 记忆 → 日历 → 组织关系 → 系统提示 + 消息。
+        scripts/dump_agent_context.py 用它导出完整样例。"""
+        # 控制面：Hook 建议部门、Rules、Skills、记忆
+        suggested = (await self.dept_router.route(query, use_llm=False)).get("dept_ids") or []
+        hook_intent = Intent(raw={"query": query})
+        matched_hooks = self.hook_engine.evaluate(await self.hook_engine.active_hooks(), query, hook_intent)
+        suggested = await self.hook_engine.apply(matched_hooks, hook_intent, list(suggested))
+        rules = await self.rule_engine.active_rules(suggested or None)
+        matched_skills = await self.skill_executor.matching(query, suggested or None)
+        skill_plan = await self.skill_executor.prepare(query, [], matched_skills, session_id=session_id,
+                                                       user_id=user_id)
+        memory_context = await self.memory_context_builder.build(
+            session_id, user_id, query, suggested or None, include_organization=False)
+
+        variant = {"tool_mode": self.settings.agent_tool_mode, "prompt_layout": self.settings.agent_prompt_layout,
+                   **toolkit.AGENT_VARIANT.get()}
+        run = toolkit.ToolRun(container=self.container, ctx=user_ctx, scope="assistant",
+                              dept_hint=list(dept_ids or []), extra_queries=skill_plan.queries,
+                              top_k=max(self.settings.hybrid_topk, skill_plan.top_k), session_id=session_id,
+                              fixed_tools=variant["tool_mode"] == "fixed")
+        run.variant = variant
+        usage.SCOPE.set({**usage.SCOPE.get(), "variant": variant})  # answer() 外层的 scope 结束时一并恢复
+        biz = self.container.business
+        quarter = await biz.fiscal_quarter()
+        today = biz.today()
+        monday = today - timedelta(days=today.weekday())
+        week = lambda d: f"{d.isoformat()} – {(d + timedelta(days=6)).isoformat()}"  # noqa: E731
+        calendar = {"today": f"{today.isoformat()} ({today:%A})", "this_week (Mon–Sun)": week(monday),
+                    "next_week": week(monday + timedelta(days=7)), "current_fiscal_quarter": quarter,
+                    "previous_fiscal_quarter": _previous_quarter(quarter),
+                    **(await self.container.global_memory.get_calendar() or {})}
+        calendar = {k: v for k, v in calendar.items() if v}
+        memory_text = "\n".join(t for t in [external_memory_context, memory_context.prompt_text()] if t)
+        catalog = [s.name for s in visible_skills(user_ctx)] if user_ctx else []
+        org = await self._org_context(user_ctx)
+        run.org_text = org
+        plan = {"type": "stage", "stage": "plan", "suggested_depts": suggested, "org": bool(org),
+                    "skills": [s.get("name") for s in matched_skills], "rules": len(rules),
+                    "rule_names": [r.get("name") or r.get("content", "")[:40] for r in rules][:8],
+                    "catalog": catalog, "memory_chars": len(memory_text), "calendar": bool(calendar),
+                    "base_tools": [f["name"] for f in toolkit.agent_tool_schemas(run)], "variant": variant}
+        system = build_agent_prompt(
+            query, user_ctx, rules, skill_plan.treatment_skills, skill_plan.instructions,
+            memory_text, suggested, calendar=calendar, org=org, layout=variant["prompt_layout"])
+        messages = agent_runner.history_messages(previous) + [{"role": "user", "content": query}]
+        return AgentContext(run=run, system=system, messages=messages, plan=plan, suggested=suggested,
+                            matched_skills=matched_skills, skill_plan=skill_plan, memory=memory_context)
+
     # ---------- Agent 路径 ----------
     async def _answer_agentic(
         self, query: str, session_id: str, user_id: str, dept_ids: Optional[list[str]],
@@ -306,27 +376,11 @@ class Orchestrator:
         await self.working_memory.append_message(session_id, "user", query)
         await self.episodic_memory.append_event(session_id, user_id, "user_message", query)
 
-        # 控制面：Hook 建议部门、Rules、Skills、记忆
-        suggested = (await self.dept_router.route(query, use_llm=False)).get("dept_ids") or []
-        hook_intent = Intent(raw={"query": query})
-        matched_hooks = self.hook_engine.evaluate(await self.hook_engine.active_hooks(), query, hook_intent)
-        suggested = await self.hook_engine.apply(matched_hooks, hook_intent, list(suggested))
-        rules = await self.rule_engine.active_rules(suggested or None)
-        matched_skills = await self.skill_executor.matching(query, suggested or None)
-        skill_plan = await self.skill_executor.prepare(query, [], matched_skills, session_id=session_id,
-                                                       user_id=user_id)
-        memory_context = await self.memory_context_builder.build(
-            session_id, user_id, query, suggested or None, include_organization=False)
-
-        run = toolkit.ToolRun(container=self.container, ctx=user_ctx, scope="assistant",
-                              dept_hint=list(dept_ids or []), extra_queries=skill_plan.queries,
-                              top_k=max(self.settings.hybrid_topk, skill_plan.top_k))
-        run.notify({"type": "stage", "stage": "plan", "suggested_depts": suggested,
-                    "skills": [s.get("name") for s in matched_skills], "rules": len(rules)})
-        system = build_agent_prompt(
-            query, user_ctx, rules, skill_plan.treatment_skills, skill_plan.instructions,
-            "\n".join(t for t in [external_memory_context, memory_context.prompt_text()] if t), suggested)
-        messages = agent_runner.history_messages(previous) + [{"role": "user", "content": query}]
+        ac = await self.assemble_context(query, session_id, user_id, dept_ids, external_memory_context, user_ctx,
+                                         previous)
+        run, system, messages = ac.run, ac.system, ac.messages
+        suggested, matched_skills, skill_plan, memory_context = ac.suggested, ac.matched_skills, ac.skill_plan, ac.memory
+        run.notify(ac.plan)
         llm = self.answer_agent.llm
 
         run.notify({"type": "stage", "stage": "agent", "runtime": "pi" if self.pi_runtime else "python"})
@@ -334,6 +388,7 @@ class Orchestrator:
         content = result.content
         run.notify({"type": "stage", "stage": "verify", "evidence": len(self._evidence(run))})
         verdict = await self._verify_agent_answer(query, content, run)
+        self._notify_verdict(run, verdict)
         retries = 0
         if content and verdict is not None and not verdict.passed:
             retries = 1
@@ -341,7 +396,8 @@ class Orchestrator:
             feedback = ("A reviewer checked your answer against the tool results and found these problems: "
                         + "; ".join(verdict.issues) + ". Rewrite the answer to fix them. Use only facts from tool "
                         "results, cite passages as [S#], and keep the user's language. The tool results you already "
-                        "have are below; call tools again only if something is missing.\n\n"
+                        "have are below; call tools again only if something is missing. Do not call prepare_request / decide_request "
+                        "again: any confirmation card already created is still shown to the user.\n\n"
                         + "\n\n".join(f"[{e.get('label')}] {e.get('content', '')[:900]}" for e in self._evidence(run)))
             retry = await agent_runner.run_agent(
                 llm, run, system, messages + [{"role": "assistant", "content": content},
@@ -350,8 +406,9 @@ class Orchestrator:
                 content = retry.content
                 run.notify({"type": "stage", "stage": "verify", "evidence": len(self._evidence(run))})
                 verdict = await self._verify_agent_answer(query, content, run)
+                self._notify_verdict(run, verdict)
 
-        answer = self._agent_answer(content, run, verdict, retries, result)
+        answer = self._agent_answer(content, run, verdict, retries, result, query)
         intent_type = agent_intent_type(run)
         route = {"type": "agent", "runtime": result.runtime, "steps": len(run.calls),
                  "tools": agent_runner.describe_calls(run), "suggested_depts": suggested}
@@ -359,28 +416,102 @@ class Orchestrator:
             await self._record_skill_usage(matched_skills, answer.verification.get("passed", True))
         trace_id = await self._finalize(session_id, user_id, query, answer, intent_type, run.sources, started,
                                         tools=route["tools"])
+        usage = agent_runner.usage_summary(run.usage)
+        chosen = llm_models.CURRENT.get()
+        usage["model"] = chosen.id if chosen else ""
+        await self._save_run_log(trace_id, session_id, user_id, query, system, messages, run, result.runtime,
+                                 answer, usage, started)
         await self.skill_executor.record_outcome(skill_plan.execution_ids, answer.verification.get("passed", True),
                                                  trace_id)
         await self.memory_context_builder.record_usage(memory_context, session_id, trace_id, user_id)
-        return self._to_response(session_id, answer, run.sources, intent_type, route=route)
+        resp = self._to_response(session_id, answer, run.sources, intent_type, route=route, actions=run.actions)
+        resp["cards"] = run.cards
+        resp["usage"] = usage
+        resp["trace_id"] = trace_id
+        return resp
+
+    async def _save_run_log(
+        self, trace_id: str, session_id: str, user_id: str, query: str, system: str,
+        messages: list[dict[str, Any]], run: toolkit.ToolRun, runtime: str, answer: Answer,
+        usage: dict[str, Any], started: float,
+    ) -> None:
+        """完整运行记录（单独集合，trace 保持轻量）：系统提示、输入消息、模型逐轮看到的消息、每次调用的 token。"""
+        try:
+            await self.container.store.upsert("run_logs", {
+                "_id": trace_id, "session_id": session_id, "user_id": user_id, "query": query,
+                "created_at": datetime.now(timezone.utc).isoformat(), "runtime": runtime, "variant": run.variant,
+                "model": usage.get("model", ""),
+                "system_prompt": system, "input_messages": messages, "transcript": run.transcript,
+                "usage": run.usage, "usage_summary": usage, "answer": answer.content,
+                "verification": answer.verification, "latency_ms": int((time.perf_counter() - started) * 1000),
+            })
+        except Exception as exc:  # noqa: BLE001  记录失败不影响回答
+            logger.warning("保存运行记录失败: %s", exc)
+
+    @staticmethod
+    def _notify_verdict(run: toolkit.ToolRun, verdict: Any) -> None:
+        if verdict is None:
+            run.notify({"type": "verdict", "skipped": True})
+            return
+        run.notify({"type": "verdict", "passed": bool(getattr(verdict, "passed", False)),
+                    "score": getattr(verdict, "score", None), "issues": list(getattr(verdict, "issues", []) or [])[:5]})
 
     async def _verify_agent_answer(self, query: str, content: str, run: toolkit.ToolRun):
         evidence = self._evidence(run)
         if not content or not evidence:
             return None
-        return await self.verifier_agent.verify(query, Answer(content=content, citations=[Citation()]), evidence)
+        return await self.verifier_agent.verify(query, Answer(content=content, citations=[Citation()]), evidence,
+                                                usage_sink=run.usage)
 
     @staticmethod
     def _evidence(run: toolkit.ToolRun) -> list[dict[str, Any]]:
-        return [{**c, "label": f"S{i}"} for i, c in enumerate(run.sources, start=1)] + agent_runner.tool_evidence(run)
+        # 工具结果放前面：校验器最多看 10 条，多次检索时手册片段不能把个人数据挤掉。
+        # 用户自己的组织关系（U1）也是模型看到的事实，"你的经理是 X" 要能对上。
+        evidence = agent_runner.tool_evidence(run) + [{**c, "label": f"S{i}"} for i, c in enumerate(run.sources, start=1)]
+        if evidence and run.org_text:
+            evidence.append({"label": "U1", "content": "Current user's record: " + run.org_text})
+        return evidence
+
+    async def _org_context(self, ctx: Optional[UserContext]) -> str:
+        """当前用户的组织关系：经理、部门、同组人数、直属下属。确定性查询，不调模型。"""
+        if ctx is None or not ctx.emp_id:
+            return ""
+        store = self.container.store
+        try:
+            employees = await store.find("employees")
+            depts = {d["_id"]: d for d in await store.list_departments()}
+        except Exception:  # noqa: BLE001
+            return ""
+        by_id = {e["emp_id"]: e for e in employees}
+        lines: list[str] = []
+        mgr = by_id.get(ctx.manager_id or "")
+        if mgr:
+            lines.append(f"- Manager: {mgr['name']} ({mgr['emp_id']}), {mgr.get('title', '')}")
+            skip = by_id.get(mgr.get("manager_id") or "")
+            if skip:
+                lines.append(f"- Manager's manager: {skip['name']} ({skip['emp_id']}), {skip.get('title', '')}")
+            peers = [e for e in employees if e.get("manager_id") == ctx.manager_id and e["emp_id"] != ctx.emp_id]
+            lines.append(f"- Peers (same manager): {len(peers)} — list them with find_employee(relation=\"peers\")")
+        else:
+            lines.append("- Manager: none (top of the organisation)")
+        dept = depts.get(ctx.dept_id or "", {})
+        size = sum(1 for e in employees if e.get("dept_id") == ctx.dept_id)
+        head = by_id.get(dept.get("head_emp_id") or "")
+        lines.append(f"- Department: {dept.get('name', ctx.dept_id)} ({ctx.dept_id}), {size} people"
+                     + (f", head {head['name']} ({head['emp_id']})" if head else ""))
+        if ctx.direct_reports:
+            names = [by_id[r]["name"] for r in ctx.direct_reports if r in by_id]
+            lines.append(f"- Direct reports ({len(names)}): " + ", ".join(names[:12]) + (" …" if len(names) > 12 else ""))
+        return "\n".join(lines)
 
     def _agent_answer(self, content: str, run: toolkit.ToolRun, verdict: Any, retries: int,
-                      result: agent_runner.AgentResult) -> Answer:
+                      result: agent_runner.AgentResult, query: str = "") -> Answer:
         data_calls = [c for c in run.calls if c["tool"] in DATA_TOOLS]
         denied = bool(data_calls) and all(c["status"] in {"permission_denied", "not_allowed"} for c in data_calls)
         ok_calls = [c for c in run.calls if c["status"] == "ok"]
         if not content:
-            return Answer(content="抱歉，这次没能完成回答，请换个说法再试。/ Sorry, I couldn't complete this answer.",
+            return Answer(content=_say(query, "抱歉，这次没能完成回答，请换个说法再试。",
+                                       "Sorry, I couldn't complete this answer. Please try rephrasing."),
                           confidence=0.0, verification={"passed": False, "refused": True, "reason": "agent_error",
                                                         "error": result.error, "mode": "agent"})
         text, citations = renumber_citations(content, run)
@@ -405,9 +536,16 @@ class Orchestrator:
             return Answer(content=text, dept_ids=dept_ids, confidence=0.0,
                           verification={"passed": True, "score": 0.0, "issues": [], "refused": True,
                                         "reason": "no_evidence", "mode": "agent", "tool_calls": len(ok_calls)})
+        if not verdict.passed and run.actions:
+            # 已生成待确认单：卡片本身由系统校验，回答保留，用户在卡片里核对后再确认
+            return Answer(content=text, citations=citations, dept_ids=dept_ids, confidence=verdict.score,
+                          verification={**verdict.to_dict(), "retries": retries, "mode": "agent",
+                                        "kind": "action"})
         if not verdict.passed:
-            return Answer(content="根据现有资料未能给出可靠答案，建议联系相关部门确认。"
-                                  "/ I couldn't produce an answer I can back with the handbook or HR records.",
+            cards = "可以先看上面的查询结果，" if run.cards else ""
+            return Answer(content=_say(query, f"这次的回答没能通过事实核对，为避免给出错误信息先不展示。{cards}或换个问法再试。",
+                                       "This answer did not pass the fact check, so it is not shown. "
+                                       "Please try rephrasing."),
                           dept_ids=dept_ids, confidence=0.0,
                           verification={**verdict.to_dict(), "retries": retries, "refused": True,
                                         "reason": "verify_failed", "mode": "agent"})
@@ -558,8 +696,13 @@ class Orchestrator:
             citation_ids=[c.to_dict().get("doc_id", "") + ":" + str(c.to_dict().get("chunk_index", 0)) for c in answer.citations],
         )
 
-        # 用户记忆 / 部门热点
+        # 用户记忆 / 部门热点；长期记忆抽取放后台，不拖慢回答
         await self.user_memory.record_query(user_id, query, intent_type)
+        semantic = getattr(self.container, "user_semantic_memory", None)
+        if semantic is not None and semantic.auto_extract and answer.content:
+            task = asyncio.create_task(semantic.observe_turn(user_id, query, answer.content, session_id))
+            self._background.add(task)
+            task.add_done_callback(self._background.discard)
         for dept_id in answer.dept_ids:
             await self.dept_memory.bump_hot_query(dept_id, query)
 
@@ -574,8 +717,10 @@ class Orchestrator:
         chunks: list[dict[str, Any]],
         intent_type: str,
         route: Optional[dict[str, Any]] = None,
+        actions: Optional[list[dict[str, Any]]] = None,
     ) -> dict[str, Any]:
         return {
+            "actions": actions or [],
             "session_id": session_id,
             "answer": answer.content,
             "citations": [c.to_dict() for c in answer.citations],
@@ -586,3 +731,17 @@ class Orchestrator:
             "retrieved_count": len(chunks),
             "route": route,
         }
+
+
+def _previous_quarter(quarter: str) -> str:
+    """FY2027-Q4 → FY2027-Q3；FY2027-Q1 → FY2026-Q4。"""
+    m = re.fullmatch(r"FY(\d{4})-Q([1-4])", quarter or "")
+    if not m:
+        return ""
+    year, q = int(m.group(1)), int(m.group(2))
+    return f"FY{year}-Q{q - 1}" if q > 1 else f"FY{year - 1}-Q4"
+
+
+def _say(query: str, zh: str, en: str) -> str:
+    """系统兜底文案跟随用户的语言，不再中英并列。"""
+    return zh if re.search(r"[一-鿿]", query or "") else en

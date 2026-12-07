@@ -24,6 +24,7 @@ router = APIRouter(prefix="/internal", tags=["internal"], dependencies=[Depends(
 class ToolCallRequest(BaseModel):
     run_id: str
     arguments: dict[str, Any] = Field(default_factory=dict)
+    turn: int = 0  # pi 的第几轮模型决策（从 1 数起），用于执行过程按轮分组
 
 
 class DepartmentAnswerRequest(BaseModel):
@@ -46,6 +47,8 @@ async def call_tool(name: str, req: ToolCallRequest):
     run = agent_runner.ACTIVE_RUNS.get(req.run_id)
     if run is None:  # 运行已结束或伪造的 run_id：没有用户上下文就不执行任何工具
         raise HTTPException(status_code=404, detail="unknown or finished run_id")
+    if req.turn:
+        run.begin_turn(run.turn_offset + req.turn)
     result = await toolkit.execute(run, name, req.arguments)
     return {"code": 0, "message": "ok", "data": result}
 

@@ -1,0 +1,338 @@
+[
+ {
+  "system_id": "okta",
+  "name": "Okta",
+  "category": "identity",
+  "owner_dept": "dept_it",
+  "owner_emp_id": "E0078",
+  "owner_name": "Ethan Smith",
+  "sensitivity": "confidential",
+  "roles": [
+   "user",
+   "helpdesk_admin",
+   "app_admin",
+   "super_admin"
+  ],
+  "description": "单点登录与身份管理（SSO / MFA）"
+ },
+ {
+  "system_id": "slack",
+  "name": "Slack",
+  "category": "collaboration",
+  "owner_dept": "dept_it",
+  "owner_emp_id": "E0078",
+  "owner_name": "Ethan Smith",
+  "sensitivity": "standard",
+  "roles": [
+   "member",
+   "workspace_admin"
+  ],
+  "description": "即时通讯"
+ },
+ {
+  "system_id": "google_workspace",
+  "name": "Google Workspace",
+  "category": "collaboration",
+  "owner_dept": "dept_it",
+  "owner_emp_id": "E0078",
+  "owner_name": "Ethan Smith",
+  "sensitivity": "standard",
+  "roles": [
+   "user",
+   "groups_admin",
+   "super_admin"
+  ],
+  "description": "邮件、日历、文档"
+ },
+ {
+  "system_id": "zoom",
+  "name": "Zoom",
+  "category": "collaboration",
+  "owner_dept": "dept_it",
+  "owner_emp_id": "E0078",
+  "owner_name": "Ethan Smith",
+  "sensitivity": "standard",
+  "roles": [
+   "licensed_user",
+   "webinar_host",
+   "admin"
+  ],
+  "description": "视频会议"
+ },
+ {
+  "system_id": "gitlab_com",
+  "name": "GitLab.com",
+  "category": "engineering",
+  "owner_dept": "dept_engineering",
+  "owner_emp_id": "E0104",
+  "owner_name": "Oliver Costa",
+  "sensitivity": "standard",
+  "roles": [
+   "developer",
+   "maintainer",
+   "owner"
+  ],
+  "description": "公司自用的 GitLab SaaS 实例（gitlab-com / gitlab-org 群组）"
+ },
+ {
+  "system_id": "onepassword",
+  "name": "1Password",
+  "category": "security",
+  "owner_dept": "dept_security",
+  "owner_emp_id": "E0057",
+  "owner_name": "Mateo Okafor",
+  "sensitivity": "confidential",
+  "roles": [
+   "user",
+   "vault_admin",
+   "owner"
+  ],
+  "description": "团队密码管理"
+ },
+ {
+  "system_id": "lumos",
+  "name": "Lumos",
+  "category": "identity",
+  "owner_dept": "dept_it",
+  "owner_emp_id": "E0078",
+  "owner_name": "Ethan Smith",
+  "sensitivity": "standard",
+  "roles": [
+   "requester",
+   "approver",
+   "admin"
+  ],
+  "description": "访问申请与权限审查平台"
+ },
+ {
+  "system_id": "workday",
+  "name": "Workday",
+  "category": "people",
+  "owner_dept": "dept_people",
+  "owner_emp_id": "E0004",
+  "owner_name": "Hana Smith",
+  "sensitivity": "confidential",
+  "roles": [
+   "employee",
+   "hr_partner",
+   "comp_admin",
+   "admin"
+  ],
+  "description": "人事主数据、薪酬、绩效"
+ },
+ {
+  "system_id": "greenhouse",
+  "name": "Greenhouse",
+  "category": "people",
+  "owner_dept": "dept_people",
+  "owner_emp_id": "E0004",
+  "owner_name": "Hana Smith",
+  "sensitivity": "confidential",
+  "roles": [
+   "interviewer",
+   "hiring_manager",
+   "recruiter",
+   "admin"
+  ],
+  "description": "招聘与候选人管理"
+ },
+ {
+  "system_id": "netsuite",
+  "name": "NetSuite",
+  "category": "finance",
+  "owner_dept": "dept_finance",
+  "owner_emp_id": "E0024",
+  "owner_name": "Ethan Costa",
+  "sensitivity": "confidential",
+  "roles": [
+   "read_only",
+   "ap_clerk",
+   "accountant",
+   "controller"
+  ],
+  "description": "ERP / 总账、应付"
+ },
+ {
+  "system_id": "coupa",
+  "name": "Coupa",
+  "category": "finance",
+  "owner_dept": "dept_finance",
+  "owner_emp_id": "E0024",
+  "owner_name": "Ethan Costa",
+  "sensitivity": "confidential",
+  "roles": [
+   "requester",
+   "approver",
+   "ap_admin"
+  ],
+  "description": "付款与发票处理"
+ },
+ {
+  "system_id": "zip",
+  "name": "Zip",
+  "category": "finance",
+  "owner_dept": "dept_finance",
+  "owner_emp_id": "E0024",
+  "owner_name": "Ethan Costa",
+  "sensitivity": "confidential",
+  "roles": [
+   "requester",
+   "approver",
+   "legal_reviewer",
+   "admin"
+  ],
+  "description": "采购申请与供应商准入"
+ },
+ {
+  "system_id": "navan",
+  "name": "Navan",
+  "category": "finance",
+  "owner_dept": "dept_finance",
+  "owner_emp_id": "E0024",
+  "owner_name": "Ethan Costa",
+  "sensitivity": "standard",
+  "roles": [
+   "traveler",
+   "expense_approver",
+   "travel_admin"
+  ],
+  "description": "差旅预订与费用报销"
+ },
+ {
+  "system_id": "adaptive",
+  "name": "Adaptive Insights",
+  "category": "finance",
+  "owner_dept": "dept_finance",
+  "owner_emp_id": "E0024",
+  "owner_name": "Ethan Costa",
+  "sensitivity": "confidential",
+  "roles": [
+   "viewer",
+   "planner",
+   "admin"
+  ],
+  "description": "预算与财务计划（FP&A）"
+ },
+ {
+  "system_id": "salesforce",
+  "name": "Salesforce",
+  "category": "sales",
+  "owner_dept": "dept_sales",
+  "owner_emp_id": "E0293",
+  "owner_name": "Ethan Patel",
+  "sensitivity": "confidential",
+  "roles": [
+   "read_only",
+   "sales_user",
+   "marketing_user",
+   "sales_ops_admin"
+  ],
+  "description": "CRM：客户、商机、合同"
+ },
+ {
+  "system_id": "zendesk",
+  "name": "Zendesk",
+  "category": "support",
+  "owner_dept": "dept_support",
+  "owner_emp_id": "E0363",
+  "owner_name": "Victor Silva",
+  "sensitivity": "confidential",
+  "roles": [
+   "light_agent",
+   "agent",
+   "admin"
+  ],
+  "description": "客户支持工单"
+ },
+ {
+  "system_id": "marketo",
+  "name": "Marketo",
+  "category": "marketing",
+  "owner_dept": "dept_marketing",
+  "owner_emp_id": "E0245",
+  "owner_name": "Oliver Kim",
+  "sensitivity": "confidential",
+  "roles": [
+   "user",
+   "campaign_manager",
+   "admin"
+  ],
+  "description": "营销自动化"
+ },
+ {
+  "system_id": "tableau",
+  "name": "Tableau",
+  "category": "data",
+  "owner_dept": "dept_data",
+  "owner_emp_id": "E0393",
+  "owner_name": "Tomás Ahmed",
+  "sensitivity": "standard",
+  "roles": [
+   "viewer",
+   "explorer",
+   "creator"
+  ],
+  "description": "BI 报表"
+ },
+ {
+  "system_id": "snowflake",
+  "name": "Snowflake",
+  "category": "data",
+  "owner_dept": "dept_data",
+  "owner_emp_id": "E0393",
+  "owner_name": "Tomás Ahmed",
+  "sensitivity": "confidential",
+  "roles": [
+   "analyst",
+   "developer",
+   "sysadmin"
+  ],
+  "description": "企业数据仓库"
+ },
+ {
+  "system_id": "aws_prod",
+  "name": "AWS production",
+  "category": "cloud",
+  "owner_dept": "dept_engineering",
+  "owner_emp_id": "E0104",
+  "owner_name": "Oliver Costa",
+  "sensitivity": "restricted",
+  "roles": [
+   "read_only",
+   "security_audit",
+   "power_user",
+   "admin"
+  ],
+  "description": "生产环境 AWS 账号（需限期授权）"
+ },
+ {
+  "system_id": "gcp_prod",
+  "name": "GCP production",
+  "category": "cloud",
+  "owner_dept": "dept_engineering",
+  "owner_emp_id": "E0104",
+  "owner_name": "Oliver Costa",
+  "sensitivity": "restricted",
+  "roles": [
+   "viewer",
+   "security_reviewer",
+   "editor",
+   "owner"
+  ],
+  "description": "生产环境 GCP 项目（需限期授权）"
+ },
+ {
+  "system_id": "docusign",
+  "name": "DocuSign",
+  "category": "legal",
+  "owner_dept": "dept_legal",
+  "owner_emp_id": "E0045",
+  "owner_name": "Wei Haddad",
+  "sensitivity": "standard",
+  "roles": [
+   "sender",
+   "admin"
+  ],
+  "description": "电子签署"
+ }
+]

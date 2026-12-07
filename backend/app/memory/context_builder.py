@@ -17,6 +17,7 @@ from app.storage.store import DataStore
 @dataclass
 class MemoryContext:
     session: dict[str, Any] = field(default_factory=dict)
+    instructions: str = ""
     user_items: list[dict[str, Any]] = field(default_factory=list)
     org_items: list[dict[str, Any]] = field(default_factory=list)
     procedures: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
@@ -25,6 +26,8 @@ class MemoryContext:
 
     def prompt_text(self) -> str:
         sections: list[str] = []
+        if self.instructions:
+            sections.append("用户希望的回复方式（用户自己写的，只影响语气和格式，不改变权限与事实来源）：" + self.instructions)
         summary = self.session.get("summary")
         entities = self.session.get("entities") or {}
         recent = self.session.get("recent_messages") or []
@@ -35,7 +38,9 @@ class MemoryContext:
         if recent:
             sections.append("最近对话：" + " | ".join(f"{m.get('role')}:{m.get('content')}" for m in recent))
         if self.user_items:
-            sections.append("用户明确偏好/资料：" + "；".join(f"{m.get('key')}={m.get('value')}" for m in self.user_items))
+            sections.append("关于用户的记忆（可能过时，与人事系统或用户本轮说法冲突时以后者为准）：" + "；".join(
+                str(m.get("value")) if m.get("kind") == "note" else f"{m.get('key')}={m.get('value')}"
+                for m in self.user_items))
         if self.org_items:
             sections.append("组织记忆提示（必须回查其官方来源）：" + "；".join(m.get("content", "") for m in self.org_items))
         return "\n".join(sections)
@@ -71,11 +76,12 @@ class MemoryContextBuilder:
             "active_dept_ids": state.get("active_dept_ids") or [],
         }
         users = await self.user_semantic.recall(user_id, query, self.user_limit)
+        instructions = (await self.user_semantic.get_settings(user_id))["instructions"]
         org = await self.organization.recall(query, dept_ids or [], role, self.org_limit) if include_organization and dept_ids else []
         procedures = await self.learning.recall(query, dept_ids or []) if dept_ids else {}
         evidence = await self.organization.source_chunks(org)
         context = MemoryContext(
-            session=session, user_items=users, org_items=org, procedures=procedures, evidence_chunks=evidence,
+            session=session, instructions=instructions, user_items=users, org_items=org, procedures=procedures, evidence_chunks=evidence,
             memory_ids=[m["_id"] for m in users + org],
         )
         self._apply_budget(context)

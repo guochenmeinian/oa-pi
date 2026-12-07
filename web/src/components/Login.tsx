@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { login, setToken, type User } from "@/lib/api";
+import PersonaAvatar from "./PersonaAvatar";
 import { CORPUS, ORG, PERSONAS, type Persona } from "@/lib/demo";
 import Icon, { type IconName } from "./Icon";
 import Mascot, { type Mood } from "./Mascot";
@@ -64,27 +65,7 @@ const CONVOS: Convo[] = [
 
 const TICK = 850;
 
-/* Diego 的头像：随手画的插画头像，不用外部图片 */
-function DiegoAvatar({ size = 28 }: { size?: number }) {
-  const id = useId();
-  return (
-    <svg width={size} height={size} viewBox="0 0 40 40" aria-hidden className={styles.face}>
-      <clipPath id={id}><circle cx="20" cy="20" r="20" /></clipPath>
-      <g clipPath={`url(#${id})`}>
-        <rect width="40" height="40" fill="#dfe8ff" />
-        <path d="M5 41c1.2-8.4 7.2-12.6 15-12.6S33.8 32.6 35 41Z" fill="#3b5bdb" />
-        <path d="M16.4 28.6 20 32.4l3.6-3.8" fill="none" stroke="#fff" strokeWidth="1.4" strokeLinejoin="round" />
-        <rect x="17" y="22" width="6" height="7" rx="2" fill="#dca282" />
-        <ellipse cx="20" cy="17.2" rx="7.6" ry="8.6" fill="#f0c2a2" />
-        <path d="M12.6 16.4c-.8-6.4 3-10.6 8-10.6 4.8 0 8.2 3.2 7.6 9.8-1.6-2.6-3.8-4.2-6.8-4.6-2.4 1.6-5.6 3.2-8.8 5.4Z" fill="#3b2a22" />
-        <path d="M12.8 18.6c.4 5.4 3.6 8.2 7.2 8.2s6.8-2.8 7.2-8.2c-1 1.8-2.6 2.6-4.2 2.6h-6c-1.6 0-3.2-.8-4.2-2.6Z" fill="#3b2a22" opacity=".88" />
-        <circle cx="17.2" cy="17.4" r=".95" fill="#2a1d17" />
-        <circle cx="22.8" cy="17.4" r=".95" fill="#2a1d17" />
-        <path d="M18.3 22.6q1.7.9 3.4 0" fill="none" stroke="#f7d9c4" strokeWidth="1" strokeLinecap="round" />
-      </g>
-    </svg>
-  );
-}
+const DiegoAvatar = ({ size = 28 }: { size?: number }) => <PersonaAvatar user="diego.rossi" size={size} />;
 
 const PROFILE: [string, string][] = [
   ["部门", "IT · Enterprise Technology"],
@@ -232,7 +213,7 @@ function PersonaCard({ p, busy, onPick }: { p: Persona; busy: boolean; onPick: (
   return (
     <button className={styles.persona} onClick={onPick} disabled={busy}>
       <span className={styles.pTop}>
-        <span className={styles.avatar}>{p.initials}</span>
+        <PersonaAvatar user={p.user} name={p.name} size={42} />
         <span className={styles.go}>{busy ? <span className={styles.spinner} /> : <Icon name="arrow" size={15} />}</span>
       </span>
       <b>{p.name}</b>
@@ -280,7 +261,6 @@ function PartVisual({ i }: { i: number }) {
 export default function Login({ onLogin }: { onLogin: (user: User) => void }) {
   const [busyUser, setBusyUser] = useState<string | null>(null);
   const [error, setError] = useState("");
-  const [adminOpen, setAdminOpen] = useState(false);
   const [heroMood, setHeroMood] = useState<Mood>("idle");
 
   async function enter(user: string, pass: string) {
@@ -295,7 +275,7 @@ export default function Login({ onLogin }: { onLogin: (user: User) => void }) {
   }
 
   const employees = PERSONAS.filter(p => !p.admin);
-  const admins = PERSONAS.filter(p => p.admin);
+  const system = PERSONAS.find(p => p.user === "admin")!;
   const cheer = { onMouseEnter: () => setHeroMood("happy"), onMouseLeave: () => setHeroMood("idle") };
 
   return (
@@ -357,11 +337,9 @@ export default function Login({ onLogin }: { onLogin: (user: User) => void }) {
           {employees.map(p => <PersonaCard key={p.user} p={p} busy={busyUser === p.user} onPick={() => enter(p.user, p.pass)} />)}
         </div>
         <div className={styles.adminRow}>
-          {adminOpen ? admins.map(p => (
-            <button key={p.user} onClick={() => enter(p.user, p.pass)} disabled={!!busyUser}>
-              {busyUser === p.user ? <span className={styles.spinner} /> : <Icon name="shield" size={14} />}{p.name}
-            </button>
-          )) : <button className={styles.adminLink} onClick={() => setAdminOpen(true)}>管理员入口<Icon name="arrow" size={13} /></button>}
+          <button onClick={() => enter(system.user, system.pass)} disabled={!!busyUser}>
+            <Icon name="shield" size={15}/>{busyUser === system.user ? "登录中…" : "管理员入口"}
+          </button>
         </div>
       </section>
 

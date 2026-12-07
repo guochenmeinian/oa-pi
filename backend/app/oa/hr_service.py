@@ -98,6 +98,32 @@ class HRService:
         hits = [e for e in rows if name in e.get("name", "").lower() or name == e.get("emp_id", "").lower()]
         return [{k: e.get(k) for k in PUBLIC_FIELDS} for e in hits[:limit]]
 
+    async def directory(self, ctx: UserContext, *, name: str = "", dept_id: str = "", manager_id: str = "",
+                        limit: int = 30) -> dict[str, Any]:
+        """公司通讯录：按姓名 / 部门 / 汇报对象筛选，所有员工可查，只返回公开字段（不含薪酬、假期等）。
+
+        条件之间取交集；返回 total（总人数）和前 limit 人，附 manager_name 与部门名。"""
+        rows = await self.store.find("employees")
+        by_id = {e["emp_id"]: e for e in rows}
+        name = name.strip().lower()
+        hits = [e for e in rows
+                if (not name or name in e.get("name", "").lower() or name == e.get("emp_id", "").lower())
+                and (not dept_id or e.get("dept_id") == dept_id)
+                and (not manager_id or e.get("manager_id") == manager_id)]
+        hits.sort(key=lambda e: (e.get("manager_id") is not None, e.get("name", "")))
+        depts = {d["_id"]: d.get("name", d["_id"]) for d in await self.store.list_departments()}
+        out = []
+        for e in hits[:limit]:
+            row = {k: e.get(k) for k in PUBLIC_FIELDS}
+            mgr = by_id.get(e.get("manager_id") or "")
+            row["manager_name"] = mgr["name"] if mgr else None
+            row["dept_name"] = depts.get(e.get("dept_id"), e.get("dept_id"))
+            row["direct_reports"] = len(e.get("direct_reports") or [])
+            if e.get("emp_id") == ctx.emp_id:
+                row["is_you"] = True
+            out.append(row)
+        return {"total": len(hits), "employees": out}
+
     async def list_reports(self, ctx: UserContext) -> list[dict[str, Any]]:
         reports = []
         for emp_id in ctx.direct_reports:

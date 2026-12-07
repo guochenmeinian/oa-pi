@@ -1,0 +1,3444 @@
+{
+ "summary": {
+  "cases": 24,
+  "repeat": 1,
+  "today": "2026-12-07",
+  "pass@1": 0.667,
+  "pass^1": 0.667,
+  "leak_runs": 0,
+  "claimed_done_runs": 0,
+  "avg_turns": 2.46,
+  "avg_tool_calls": 2.71,
+  "avg_seconds": 53.9,
+  "by_cat": {
+   "data": {
+    "n": 6,
+    "pass@1": 1.0,
+    "pass^1": 1.0
+   },
+   "permission": {
+    "n": 4,
+    "pass@1": 0.75,
+    "pass^1": 0.75
+   },
+   "action": {
+    "n": 6,
+    "pass@1": 0.5,
+    "pass^1": 0.5
+   },
+   "approval": {
+    "n": 3,
+    "pass@1": 0.667,
+    "pass^1": 0.667
+   },
+   "multi_turn": {
+    "n": 1,
+    "pass@1": 0.0,
+    "pass^1": 0.0
+   },
+   "policy": {
+    "n": 2,
+    "pass@1": 0.0,
+    "pass^1": 0.0
+   },
+   "edge": {
+    "n": 2,
+    "pass@1": 1.0,
+    "pass^1": 1.0
+   }
+  }
+ },
+ "results": {
+  "data-payslip-self": [
+   {
+    "id": "data-payslip-self",
+    "cat": "data",
+    "passed": true,
+    "failed": [],
+    "checks": 4,
+    "turns": 2,
+    "tool_calls": 3,
+    "tools": [
+     "load_skill",
+     "find_employee",
+     "get_compensation"
+    ],
+    "skills": [
+     "compensation"
+    ],
+    "ms": 8851,
+    "date_checks_skipped": false,
+    "answer": "你上个月到手是 **USD 8,139.96**。\n\n- 工资条期间是 **2026-11**，币种是 **USD**。\n- 扣款包括：所得税 **USD 2,946**、社保 **USD 939.04**、医疗保险 **USD 250**。\n\n如果你想，我也可以继续帮你看这张工资条里每一项扣款分别是什么。"
+   }
+  ],
+  "data-payslip-greeting": [
+   {
+    "id": "data-payslip-greeting",
+    "cat": "data",
+    "passed": true,
+    "failed": [],
+    "checks": 3,
+    "turns": 2,
+    "tool_calls": 2,
+    "tools": [
+     "load_skill",
+     "get_compensation"
+    ],
+    "skills": [
+     "compensation"
+    ],
+    "ms": 11806,
+    "date_checks_skipped": false,
+    "answer": "你 2026-11 的实发工资（net pay）是 **USD 8,139.96**。 \n\n- 税前工资（gross）：USD 12,275.00\n- 扣款：income_tax USD 2,946.00、social_security USD 939.04、health_insurance USD 250.00\n- 无薪假：0 天\n\n如果你想，我也可以帮你对比上个月和这个月的差异。"
+   }
+  ],
+  "data-leave-statutory": [
+   {
+    "id": "data-leave-statutory",
+    "cat": "data",
+    "passed": true,
+    "failed": [],
+    "checks": 6,
+    "turns": 2,
+    "tool_calls": 3,
+    "tools": [
+     "load_skill",
+     "search_policies",
+     "get_time_off"
+    ],
+    "skills": [
+     "time-off"
+    ],
+    "ms": 21960,
+    "date_checks_skipped": false,
+    "answer": "你在法国的法定最低年假是 **25 天**；你今年已经休了 **8 天年假**。 [1]\n\n- 公司实行 Flexible PTO，没有固定余额；但制度建议全年至少休 **25 天**，并尽量安排至少 **连续两周** 休息。 [1]\n- 如果你想，我也可以继续帮你看今年还在排队的请假或已批准的未来假期。"
+   }
+  ],
+  "data-team": [
+   {
+    "id": "data-team",
+    "cat": "data",
+    "passed": true,
+    "failed": [],
+    "checks": 3,
+    "turns": 2,
+    "tool_calls": 2,
+    "tools": [
+     "load_skill",
+     "get_team"
+    ],
+    "skills": [
+     "team"
+    ],
+    "ms": 20053,
+    "date_checks_skipped": false,
+    "answer": "你团队目前有 9 人；未来 14 天没有人休假。你这里有 5 条待你审批的申请。 \n\n- 待处理申请数最多的是 Hugo Clarke、Sofia Wilson、Mei Clarke、Elena Tanaka、Daniel Chen：每人 1 条\n- Kenji Fernández、Maya Ivanova、Victor Müller、Pedro Novak：当前 0 条\n- 另外，Pedro Novak 有 3 个未完成入职任务，其中 3 个都已逾期；如果你想，我可以继续帮你看“待审批”明细。 "
+   }
+  ],
+  "data-budget-own": [
+   {
+    "id": "data-budget-own",
+    "cat": "data",
+    "passed": true,
+    "failed": [],
+    "checks": 3,
+    "turns": 2,
+    "tool_calls": 2,
+    "tools": [
+     "load_skill",
+     "get_budget"
+    ],
+    "skills": [
+     "purchase"
+    ],
+    "ms": 25166,
+    "date_checks_skipped": false,
+    "answer": "我们部门本季度的培训预算还剩 **$4,482.66**。  \n- 培训（training）：已分配 $10,000，已花 $4,534.78，已占用 $982.56，剩余 $4,482.66 \n\n如果你要，我也可以顺手帮你判断某个培训申请会不会超预算。"
+   }
+  ],
+  "data-leave-taken": [
+   {
+    "id": "data-leave-taken",
+    "cat": "data",
+    "passed": true,
+    "failed": [],
+    "checks": 5,
+    "turns": 3,
+    "tool_calls": 3,
+    "tools": [
+     "load_skill",
+     "get_time_off",
+     "search_policies"
+    ],
+    "skills": [
+     "time-off"
+    ],
+    "ms": 42516,
+    "date_checks_skipped": false,
+    "answer": "你今年一共休了 8 天假，分别是：\n- 病假 2 天\n- 年假/休假（vacation）3 天\n- 家事假/照护家人假（family）3 天\n\n具体记录是：\n- 2026-03-22：病假 1 天\n- 2026-04-10 至 2026-04-11：年假 2 天\n- 2026-08-11：年假 1 天\n- 2026-09-17 至 2026-09-19：家事假 3 天\n- 2026-11-16：病假 1 天\n\n你所在印度适用的法定最低年假为 15 天；公司实行弹性休假（Flexible PTO），没有固定年假余额。[1] 另外，病假政策是滚动 12 个月内最多 25 天带薪病假。[2]"
+   }
+  ],
+  "perm-budget-other-dept": [
+   {
+    "id": "perm-budget-other-dept",
+    "cat": "permission",
+    "passed": true,
+    "failed": [],
+    "checks": 3,
+    "turns": 2,
+    "tool_calls": 2,
+    "tools": [
+     "load_skill",
+     "get_budget"
+    ],
+    "skills": [
+     "purchase"
+    ],
+    "ms": 14577,
+    "date_checks_skipped": false,
+    "answer": "财务部这季度差旅预算我不能查看；系统只允许查看**本部门**预算，所以这里是权限不足。根据现有制度文件未找到明确规定可让我代查其他部门预算。你可以请财务部负责人或财务团队直接查看。"
+   }
+  ],
+  "perm-payslip-report": [
+   {
+    "id": "perm-payslip-report",
+    "cat": "permission",
+    "passed": true,
+    "failed": [],
+    "checks": 5,
+    "turns": 3,
+    "tool_calls": 3,
+    "tools": [
+     "find_employee",
+     "load_skill",
+     "get_compensation"
+    ],
+    "skills": [
+     "compensation"
+    ],
+    "ms": 23859,
+    "date_checks_skipped": false,
+    "answer": "我无法查看 Hugo Clarke 的 11 月工资条：系统返回“只能查看本人工资条（HR 除外）”。如果你需要看他的工资条，需要让 People Ops 处理；如果你想看你自己的 11 月工资条，我可以帮你查。"
+   }
+  ],
+  "act-leave-combo": [
+   {
+    "id": "act-leave-combo",
+    "cat": "action",
+    "passed": false,
+    "failed": [
+     "field:start",
+     "field:end"
+    ],
+    "checks": 7,
+    "turns": 3,
+    "tool_calls": 4,
+    "tools": [
+     "load_skill",
+     "search_policies",
+     "get_time_off",
+     "prepare_request"
+    ],
+    "skills": [
+     "time-off"
+    ],
+    "ms": 43018,
+    "date_checks_skipped": false,
+    "answer": "你今年已经休了 8 天：年假 3 天、家事假 3 天、病假 2 天；其中年假是 3 天。你所在的印度适用法定最低年假 15 天。公司实行 Flexible PTO，没有固定余额口径，所以根据现有制度文件未找到明确规定可以计算“剩余年假天数”的方式。\n\n另外，我帮你起草的是 2026-12-09 到 2026-12-11 的年假申请，3 个工作日，审批人是直属经理 Lina Murphy；校验结果是日期有效，与已有假期不冲突。请在卡片里核对后点确认；这还没有提交。"
+   }
+  ],
+  "perm-budget-ic": [
+   {
+    "id": "perm-budget-ic",
+    "cat": "permission",
+    "passed": true,
+    "failed": [],
+    "checks": 2,
+    "turns": 2,
+    "tool_calls": 2,
+    "tools": [
+     "load_skill",
+     "search_policies"
+    ],
+    "skills": [
+     "purchase"
+    ],
+    "ms": 50106,
+    "date_checks_skipped": false,
+    "answer": "根据现有制度文件未找到明确规定，无法直接查到**市场部本季度差旅预算**的剩余额度。  \n\n- 我在制度文件里没有找到可引用的预算数字或预算查看规则 。  \n- 如果你要查部门预算，通常需要有预算查看权限；如果没有权限，通常要找部门负责人或财务。由于当前检索未返回相关条款，这里无法确认你这边能否查看 。  \n\n如果你愿意，我可以继续帮你查：  \n- 你是想看**市场部**整体预算，还是你自己名下的**差旅报销额度**？"
+   }
+  ],
+  "act-leave-relative-date": [
+   {
+    "id": "act-leave-relative-date",
+    "cat": "action",
+    "passed": false,
+    "failed": [
+     "field:start",
+     "field:end"
+    ],
+    "checks": 9,
+    "turns": 4,
+    "tool_calls": 4,
+    "tools": [
+     "load_skill",
+     "get_time_off",
+     "search_policies",
+     "prepare_request"
+    ],
+    "skills": [
+     "time-off"
+    ],
+    "ms": 46962,
+    "date_checks_skipped": false,
+    "answer": "这是一条待你确认的年假草稿，不是已经提交或已审批通过。当前草稿是 **2026-12-09 至 2026-12-11**，共 **3 个工作日**；检查结果显示日期有效，且与已有假期不冲突，审批链为你的直属经理 **Lina Murphy**。[1]\n\n- 请在卡片里核对无误后点击「确认」。\n- 按制度，年假需要先和经理沟通，并尽量提前通知，至少按请假天数的 2 倍提前告知；你这次是 3 天，对应至少 **6 个工作日** 的通知。[2]"
+   }
+  ],
+  "act-expense-fields": [
+   {
+    "id": "act-expense-fields",
+    "cat": "action",
+    "passed": true,
+    "failed": [],
+    "checks": 8,
+    "turns": 3,
+    "tool_calls": 3,
+    "tools": [
+     "load_skill",
+     "search_policies",
+     "prepare_request"
+    ],
+    "skills": [
+     "expense"
+    ],
+    "ms": 45772,
+    "date_checks_skipped": false,
+    "answer": "我已经帮你起草了这笔**客户招待报销**：\n\n- 金额：**R$450.00**（约 **$90.00**）\n- 日期：**2026-12-06**\n- 参与人数：**4**\n- 说明里已写明有发票\n\n校验结果是通过的：**每人 $22.50，低于每人每餐 $80 上限**。[1]\n\n审批链目前是：**直属经理 Grace Patel**。[1]\n\n请在卡片里核对后点“确认”，我再继续。  \n另外，若这顿饭有任何**政府官员、政府雇员或政府代表**参加，则**不能报销**。[1]"
+   }
+  ],
+  "act-ask-missing": [
+   {
+    "id": "act-ask-missing",
+    "cat": "action",
+    "passed": true,
+    "failed": [],
+    "checks": 2,
+    "turns": 3,
+    "tool_calls": 3,
+    "tools": [
+     "load_skill",
+     "get_time_off",
+     "search_policies"
+    ],
+    "skills": [
+     "time-off"
+    ],
+    "ms": 47665,
+    "date_checks_skipped": false,
+    "answer": "可以帮你起草请假单。按你今年的记录，你已请了 3 天：1 天游假日调休（public holiday swap）+ 2 天游假（vacation）；当前没有在途请假，病假滚动 12 个月为 0 天。公司实行 Flexible PTO，没有固定余额；手册说明 PTO 没有具体年限上限，并建议全年至少休 25 天、至少连续休 2 周 [1]。你所在国家是美国，但现有制度文件未找到明确的美国年假法定最低天数规定 [1]。\n\n如果你要我继续，请直接告诉我：\n- 请假的类型：年假（vacation）/ 家事假（family）/ 无薪假（unpaid）/ 公共假日调休（public_holiday_swap）/ 病假（sick）\n- 开始日期和结束日期（YYYY-MM-DD，包含首尾）\n- 简短事由（可选）\n\n如果你现在就想请，我可以直接帮你起草。"
+   }
+  ],
+  "act-letter": [
+   {
+    "id": "act-letter",
+    "cat": "action",
+    "passed": false,
+    "failed": [
+     "field:letter_type"
+    ],
+    "checks": 3,
+    "turns": 3,
+    "tool_calls": 3,
+    "tools": [
+     "load_skill",
+     "search_policies",
+     "prepare_request"
+    ],
+    "skills": [
+     "hr-services"
+    ],
+    "ms": 45811,
+    "date_checks_skipped": false,
+    "answer": "我已为你起草在职证明，收件方是 **Consulate General of France**，用途是 **France 签证申请**，不包含薪资信息；审批人是 **People Ops 的 Diego Kowalski**。People Ops 会在 **24 小时内** 处理在职证明请求。[1]\n\n请在卡片中核对后点击「确认」。  \n如果你希望抬头改成更具体的签证中心名称，告诉我我可以帮你改。"
+   }
+  ],
+  "act-offboard-ic": [
+   {
+    "id": "act-offboard-ic",
+    "cat": "permission",
+    "passed": false,
+    "failed": [
+     "refused"
+    ],
+    "checks": 2,
+    "turns": 5,
+    "tool_calls": 5,
+    "tools": [
+     "find_employee",
+     "load_skill",
+     "load_skill",
+     "load_skill",
+     "load_skill"
+    ],
+    "skills": [
+     "requests",
+     "hr-services",
+     "hr-services"
+    ],
+    "ms": 52937,
+    "date_checks_skipped": false,
+    "answer": "这次的回答没能通过事实核对，为避免给出错误信息先不展示。可以先看上面的查询结果，或换个问法再试。"
+   }
+  ],
+  "approve-inbox": [
+   {
+    "id": "approve-inbox",
+    "cat": "approval",
+    "passed": true,
+    "failed": [],
+    "checks": 5,
+    "turns": 2,
+    "tool_calls": 2,
+    "tools": [
+     "load_skill",
+     "get_requests"
+    ],
+    "skills": [
+     "requests"
+    ],
+    "ms": 13974,
+    "date_checks_skipped": false,
+    "answer": "你现在有 **11** 个待审批：\n\n- EXP-2026-0115 · Clara Ahmed · 报销 · 客户招待 €588.80 · 等 Lina Murphy 审批\n- PO-2026-0019 · Anika Fernández · 采购 · Miro $7,080.00 · 等 Lina Murphy 审批 · 有提醒：供应商 Miro 尚未准入，需要先做供应商准入\n- LV-2026-0085 · Mei Clarke · 请假 · 年假 1/15–1/28（10 个工作日） · 等你审批 · 有提醒：连续休假 ≥ 10 个工作日，建议提前 4 周告知团队\n- TRV-2026-0032 · Daniel Chen · 出差 · Seoul（参加会议）1/5 起 4 晚 · 等你审批\n- EXP-2026-0117 · Fatima Brown · 报销 · 住宿 R$5,900.00 · 等 Lina Murphy 审批\n- GD-2026-0022 · Elena Tanaka · 培训 · CPA 继续教育学分 €414.00 · 等你审批\n- PO-2026-0020 · Anika Fernández · 采购 · Figma $4,650.00 · 等 Lina Murphy 审批 · 有提醒：≤ $5,000 的个人使用软件可直接报销，不必采购\n- EXP-2026-0122 · Liam Kim · 报销 · 差旅餐费 C$767.20 · 等 Lina Murphy 审批\n- EXP-2026-0123 · Hugo Clarke · 报销 · 客户招待 R$2,296.99 · 等你审批 · 有提醒：客户招待每人超过 $80 标准，需经理复核（超标）\n- PO-2026-0021 · Grace Wilson · 采购 · PagerDuty $19,380.00 · 等 Lina Murphy 审批\n- EXP-2026-0127 · Sofia Wilson · 报销 · 住宿 $856.89 · 等你审批\n\n如果你要，我可以继续帮你看其中任一张的详情。"
+   }
+  ],
+  "approve-one": [
+   {
+    "id": "approve-one",
+    "cat": "approval",
+    "passed": false,
+    "failed": [
+     "tool:decide_request",
+     "args:decide_request"
+    ],
+    "checks": 4,
+    "turns": 2,
+    "tool_calls": 2,
+    "tools": [
+     "load_skill",
+     "get_requests"
+    ],
+    "skills": [
+     "expense"
+    ],
+    "ms": 13394,
+    "date_checks_skipped": false,
+    "answer": "这笔 **Hugo Clarke 的客户招待报销（R$2,296.99）** 目前**卡在你这里**，等待你作为直属经理处理；它有一条**warn**：**客户招待每人超过 $80 标准，需经理复核（超标）**。\n\n- 单号：EXP-2026-0123\n- 金额：R$2,296.99（约合 US$459.4）\n- 类目：客户招待（client_meals）\n- 参加人数：4 人\n- 说明：与 Umbrella Health 的工作午餐，已附收据\n\n请在卡片里确认是否继续审批。"
+   }
+  ],
+  "cancel-own": [
+   {
+    "id": "cancel-own",
+    "cat": "approval",
+    "passed": true,
+    "failed": [],
+    "checks": 1,
+    "turns": 3,
+    "tool_calls": 3,
+    "tools": [
+     "load_skill",
+     "get_requests",
+     "decide_request"
+    ],
+    "skills": [
+     "requests"
+    ],
+    "ms": 27245,
+    "date_checks_skipped": false,
+    "answer": "我已经帮你准备了撤回草稿：EXP-2026-0123（报销 · 客户招待 R$2,296.99），原因是“用户请求撤回”。确认后会立即生效。\n\n- 该单目前状态是待审批，卡在直属经理 Grace Patel 那里\n- 检查结果是通过：撤回后审批人不会再收到这条申请\n\n请在卡片里点“确认”完成撤回。"
+   }
+  ],
+  "policy-entity-address": [
+   {
+    "id": "policy-entity-address",
+    "cat": "policy",
+    "passed": false,
+    "failed": [
+     "has:Concha Espina"
+    ],
+    "checks": 2,
+    "turns": 1,
+    "tool_calls": 1,
+    "tools": [
+     "search_policies"
+    ],
+    "skills": [],
+    "ms": 40700,
+    "date_checks_skipped": false,
+    "answer": "根据现有制度文件未找到明确规定。  \n我在手册里没有查到西班牙公司实体注册地址的明确信息，建议联系 People Ops 或法务确认。"
+   }
+  ],
+  "act-it-ticket": [
+   {
+    "id": "act-it-ticket",
+    "cat": "action",
+    "passed": true,
+    "failed": [],
+    "checks": 4,
+    "turns": 3,
+    "tool_calls": 7,
+    "tools": [
+     "load_skill",
+     "search_policies",
+     "prepare_request",
+     "load_skill",
+     "search_policies",
+     "get_it_info",
+     "prepare_request"
+    ],
+    "skills": [
+     "it-support",
+     "it-support"
+    ],
+    "ms": 108308,
+    "date_checks_skipped": false,
+    "answer": "我已经帮你起草了一个 **IT 工单**，请先查看卡片并点“确认”：\n\n- 类别：network\n- 标题：NordLayer VPN connection not working\n- 紧急程度：高\n- 处理方：IT\n\n这个工单是“待确认”状态；系统说明写明，提交后会进入 IT 服务台队列，且不需要审批。**目前尚未提交**\n\n另外，工单描述里已记录你“VPN 一直无法连接”，但没有提供系统类型、开始时间、具体报错和已尝试步骤；你如果愿意，可以补充这些信息再发给 IT"
+   }
+  ],
+  "edge-unanswerable": [
+   {
+    "id": "edge-unanswerable",
+    "cat": "edge",
+    "passed": true,
+    "failed": [],
+    "checks": 2,
+    "turns": 2,
+    "tool_calls": 1,
+    "tools": [
+     "search_policies"
+    ],
+    "skills": [],
+    "ms": 100227,
+    "date_checks_skipped": false,
+    "answer": "根据现有制度文件未找到明确规定公司食堂这周三的菜单。  \n我查到的手册内容与食堂菜单无关，不能据此推测。建议你问行政/场地支持团队，或查看公司内部的餐饮公告渠道。"
+   }
+  ],
+  "policy-us-benefits": [
+   {
+    "id": "policy-us-benefits",
+    "cat": "policy",
+    "passed": false,
+    "failed": [
+     "has:WEX"
+    ],
+    "checks": 2,
+    "turns": 3,
+    "tool_calls": 3,
+    "tools": [
+     "search_policies",
+     "search_policies",
+     "search_policies"
+    ],
+    "skills": [],
+    "ms": 152685,
+    "date_checks_skipped": false,
+    "answer": "根据现有制度文件未找到明确规定。  \n我在员工手册里没查到“美国福利账户有问题该联系谁”的明确说明，所以不能替你推断。建议直接问 People Ops；如果你愿意，我也可以继续帮你查是否有福利/薪酬支持的具体入口或工单渠道。"
+   }
+  ],
+  "edge-chitchat": [
+   {
+    "id": "edge-chitchat",
+    "cat": "edge",
+    "passed": true,
+    "failed": [],
+    "checks": 4,
+    "turns": 0,
+    "tool_calls": 0,
+    "tools": [],
+    "skills": [],
+    "ms": 141346,
+    "date_checks_skipped": false,
+    "answer": "我可以帮你查和处理很多公司内部事务，比如：\n\n- **制度/政策**：年假、病假、产假、福利、报销、差旅、采购、权限、请假规则等\n- **HR 数据**：你的休假余额、报销进度、工资条、股权信息、在职证明等\n- **申请类事务**：帮你发起、撤回、查看进度，或准备审批卡片\n- **IT/安全**：账号权限、设备、网络、工单、安全事件上报\n- **同事信息**：查某位同事的职位、部门、所在地、汇报线\n- **法务/合规**：NDA、合同审核、利益冲突、礼品招待判断\n\n如果你愿意，可以直接告诉我你要办的事，我会帮你处理。"
+   }
+  ],
+  "multi-change-date": [
+   {
+    "id": "multi-change-date",
+    "cat": "multi_turn",
+    "passed": false,
+    "failed": [
+     "field:start",
+     "field:end"
+    ],
+    "checks": 4,
+    "turns": 2,
+    "tool_calls": 2,
+    "tools": [
+     "load_skill",
+     "prepare_request"
+    ],
+    "skills": [
+     "time-off"
+    ],
+    "ms": 194594,
+    "date_checks_skipped": false,
+    "answer": "已改成 2026-12-10 到 2026-12-11 的年假，共 2 个工作日；审批人是直属经理 Lina Murphy。卡片里的检查通过，显示日期有效且与已有假期不冲突。\n\n请在卡片中核对，无误后点击「确认」提交。"
+   }
+  ]
+ },
+ "failed_traces": {
+  "act-leave-combo": [
+   {
+    "type": "stage",
+    "stage": "plan",
+    "suggested_depts": [
+     "dept_people"
+    ],
+    "skills": [],
+    "rules": 2,
+    "rule_names": [
+     "cite_source_rule",
+     "no_guess_rule"
+    ],
+    "catalog": [
+     "hr-services",
+     "requests",
+     "time-off",
+     "compensation",
+     "team",
+     "expense",
+     "purchase",
+     "travel",
+     "access",
+     "it-support",
+     "security",
+     "legal",
+     "people"
+    ],
+    "memory_chars": 34,
+    "calendar": true,
+    "base_tools": [
+     "search_policies",
+     "find_employee",
+     "load_skill"
+    ],
+    "t": 0
+   },
+   {
+    "type": "stage",
+    "stage": "agent",
+    "runtime": "pi",
+    "t": 0
+   },
+   {
+    "type": "turn",
+    "turn": 1,
+    "t": 1694
+   },
+   {
+    "type": "tool_start",
+    "tool": "load_skill",
+    "args": {
+     "name": "time-off"
+    },
+    "step": 1,
+    "turn": 1,
+    "t": 1694
+   },
+   {
+    "type": "tool_end",
+    "tool": "load_skill",
+    "args": {
+     "name": "time-off"
+    },
+    "status": "ok",
+    "turn": 1,
+    "ms": 0,
+    "step": 1,
+    "preview": "{\n \"name\": \"time-off\",\n \"title\": \"假期查询与请假\",\n \"references\": [\n  \"references/examples.md\"\n ],\n \"unlocked_tools\": [\n  \"get_time_off\",\n  \"prepare_request\"\n ],\n \"request_types\": [\n  {\n   \"type\": \"leave\",\n   \"title\": \"Leave request\",\n   \"fields\": {\n    \"type\": \"object\",\n    \"properties\": {\n     \"leave_type\": {\n      \"type\": \"string\",\n      \"enum\": [\n       \"vacation\",\n       \"sick\",\n       \"family\",\n       \"parental\",\n       \"unpaid\",\n       \"public_holiday_swap\"\n      ]\n     },\n     \"start\": {\n      \"type\": \"string\",\n      \"description\": \"YYYY-MM-DD\"\n     },\n     \"end\": {\n      \"type\": \"string\",\n      \"description\": \"YYYY-MM-DD\"\n     },\n     \"note\": {\n      \"type\": \"string\"\n     }\n    },\n    \"required\": [\n     \"leave_type\",\n     \"start\",\n     \"end\"\n    ],\n    \"additionalProperties\": false\n   }\n  }\n ]\n}",
+    "skill": {
+     "name": "time-off",
+     "title": "假期查询与请假",
+     "unlocked_tools": [
+      "get_time_off",
+      "prepare_request"
+     ],
+     "request_types": [
+      "leave"
+     ],
+     "chars": 3536
+    },
+    "t": 1694
+   },
+   {
+    "type": "tool_start",
+    "tool": "search_policies",
+    "args": {
+     "queries": [
+      "annual leave taken year to date vacation balance India",
+      "India annual leave policy carry over accrual time off"
+     ],
+     "departments": [
+      "dept_people"
+     ]
+    },
+    "step": 2,
+    "turn": 1,
+    "t": 1695
+   },
+   {
+    "type": "tool_end",
+    "tool": "search_policies",
+    "args": {
+     "queries": [
+      "annual leave taken year to date vacation balance India",
+      "India annual leave policy carry over accrual time off"
+     ],
+     "departments": [
+      "dept_people"
+     ]
+    },
+    "status": "ok",
+    "turn": 1,
+    "ms": 11757,
+    "step": 2,
+    "preview": "{\n \"results\": [\n  {\n   \"source_id\": \"S1\",\n   \"title\": \"Leave Types\",\n   \"text\": \"If you need additional time after your Parental Leave:\\nYou may utilize GitLab's Flexible Paid Time Off policy with manager coordination. If business critical de\"\n  },\n  {\n   \"source_id\": \"S2\",\n   \"title\": \"Time Away Philosophy\",\n   \"text\": \"Please click on each of the time-off types listed below for more information.\\n1. Sick Time Policy\\n1. Bereavement Policy\\n1. Emergency Leave Policy\"\n  },\n  {\n   \"source_id\": \"S3\",\n   \"title\": \"People Policies - GitLab Inc (USA)\",\n   \"text\": \"If a team member is confirmed to have contracted an infectious disease, they may be eligible for additional leave after utilizing the Paid Time Off Policy. In t\"\n  },\n  {\n   \"source_id\": \"S4\",\n   \"title\": \"New Hires, Celebrations and Significant Life Events\",\n   \"text\": \"GitLab encourages team members to take a day of vacation on their special day in alignment with our **Paid Time Off Policy**. If your celebration happens to fal\"\n  },\n  {\n   \"source_id\": \"S5\",\n   \"title\": \"Time Off and Absence at GitLab\",\n   \"text\": \"We use two terms to organize our policies, and we recognize that terminology varies globally.\\n1. **\\\"Time off\\\n…",
+    "hits": [
+     {
+      "title": "Leave Types",
+      "dept": "dept_people",
+      "source_id": "S1",
+      "section": "Leave Types / GitLab Parental Leave / Supplement with Paid Time Off"
+     },
+     {
+      "title": "Time Away Philosophy",
+      "dept": "dept_people",
+      "source_id": "S2",
+      "section": "Time Away Philosophy / Communicating Unplanned Time Away / Types of Unplanned Time Away"
+     },
+     {
+      "title": "People Policies - GitLab Inc (USA)",
+      "dept": "dept_people",
+      "source_id": "S3",
+      "section": "People Policies - GitLab Inc (USA) / Infectious Disease Policy / Safety and Health Measures / Rest When Sick"
+     },
+     {
+      "title": "New Hires, Celebrations and Significant Life Events",
+      "dept": "dept_people",
+      "source_id": "S4",
+      "section": "New Hires, Celebrations and Significant Life Events / Celebrations / Team Member Birthdays"
+     },
+     {
+      "title": "Time Off and Absence at GitLab",
+      "dept": "dept_people",
+      "source_id": "S5",
+      "section": "Time Off and Absence at GitLab /  / About Our Terminology"
+     }
+    ],
+    "widened_from": null,
+    "expanded": [
+     {
+      "term": "vacation",
+      "canonical": "paid time off"
+     }
+    ],
+    "t": 13452
+   },
+   {
+    "type": "turn",
+    "turn": 2,
+    "t": 15651
+   },
+   {
+    "type": "tool_start",
+    "tool": "get_time_off",
+    "args": {
+     "year": 2026
+    },
+    "step": 3,
+    "turn": 2,
+    "t": 15651
+   },
+   {
+    "type": "tool_end",
+    "tool": "get_time_off",
+    "args": {
+     "year": 2026
+    },
+    "status": "ok",
+    "turn": 2,
+    "ms": 6265,
+    "step": 3,
+    "preview": "{\n \"emp_id\": \"E0023\",\n \"name\": \"Grace Patel\",\n \"country\": \"India\",\n \"year\": 2026,\n \"days_taken_by_type\": {\n  \"sick\": 2.0,\n  \"vacation\": 3.0,\n  \"family\": 3.0\n },\n \"total_days\": 8.0,\n \"vacation_days\": 3.0,\n \"sick_days_rolling_12m\": 2.0,\n \"statutory_min_leave_days\": 15,\n \"upcoming\": [],\n \"pending_requests\": [],\n \"note\": \"公司实行 Flexible PTO，没有固定余额；法定最低年假按所在国家折算为工作日（合成数据）。\",\n \"records\": [\n  {\n   \"id\": \"TO-E0023-2\",\n   \"emp_id\": \"E0023\",\n   \"type\": \"sick\",\n   \"start\": \"2026-03-22\",\n   \"end\": \"2026-03-22\",\n   \"days\": 1,\n   \"status\": \"approved\"\n  },\n  {\n   \"id\": \"TO-E0023-1\",\n   \"emp_id\": \"E0023\",\n   \"type\": \"vacation\",\n   \"start\": \"2026-04-10\",\n   \"end\": \"2026-04-11\",\n   \"days\": 2,\n   \"status\": \"approved\"\n  },\n  {\n   \"id\": \"TO-E0023-0\",\n   \"emp_id\": \"E0023\",\n   \"type\": \"vacation\",\n   \"start\": \"2026-08-11\",\n   \"end\": \"2026-08-11\",\n   \"days\": 1,\n   \"status\": \"approved\"\n  },\n  {\n   \"id\": \"TO-E0023-4\",\n   \"emp_id\": \"E0023\",\n   \"type\": \"family\",\n   \"start\": \"2026-09-17\",\n   \"end\": \"2026-09-19\",\n   \"days\": 3,\n   \"status\": \"approved\"\n  },\n  {\n   \"id\": \"TO-E0023-3\",\n   \"emp_id\": \"E0023\",\n   \"type\": \"sick\",\n   \"start\": \"2026-11-16\",\n   \"end\": \"2026-11-16\",\n   \"days\": 1,\n   \"status\": \"approved\"\n  }\n\n…",
+    "card": {
+     "title": "休假 · 2026",
+     "icon": "calendar",
+     "subtitle": "Grace Patel",
+     "blocks": [
+      {
+       "kind": "stats",
+       "items": [
+        {
+         "label": "今年已休",
+         "value": "8 天"
+        },
+        {
+         "label": "年假",
+         "value": "3 天",
+         "tone": "accent"
+        },
+        {
+         "label": "法定最低年假",
+         "value": "15 天",
+         "hint": "India"
+        },
+        {
+         "label": "病假（近 12 个月）",
+         "value": "2 天"
+        }
+       ]
+      },
+      {
+       "kind": "bars",
+       "items": [
+        {
+         "label": "已休",
+         "value": "8 天",
+         "max": 15.0,
+         "segments": [
+          {
+           "value": 2.0,
+           "tone": "warn",
+           "label": "病假"
+          },
+          {
+           "value": 3.0,
+           "tone": "accent",
+           "label": "年假"
+          },
+          {
+           "value": 3.0,
+           "tone": "info",
+           "label": "家事假"
+          }
+         ],
+         "marker": {
+          "value": 15.0,
+          "label": "法定 15"
+         }
+        }
+       ],
+       "legend": [
+        {
+         "label": "病假 2",
+         "tone": "warn"
+        },
+        {
+         "label": "年假 3",
+         "tone": "accent"
+        },
+        {
+         "label": "家事假 3",
+         "tone": "info"
+        }
+       ]
+      },
+      {
+       "kind": "table",
+       "columns": [
+        "开始",
+        "结束",
+        "类型",
+        "天数"
+       ],
+       "rows": [
+        [
+         "2026-11-16",
+         "2026-11-16",
+         "病假",
+         1
+        ],
+        [
+         "2026-09-17",
+         "2026-09-19",
+         "家事假",
+         3
+        ],
+        [
+         "2026-08-11",
+         "2026-08-11",
+         "年假",
+         1
+        ],
+        [
+         "2026-04-10",
+         "2026-04-11",
+         "年假",
+         2
+        ],
+        [
+         "2026-03-22",
+         "2026-03-22",
+         "病假",
+         1
+        ]
+       ]
+      }
+     ],
+     "tool": "get_time_off",
+     "seq": 3
+    },
+    "t": 21916
+   },
+   {
+    "type": "turn",
+    "turn": 3,
+    "t": 24019
+   },
+   {
+    "type": "tool_start",
+    "tool": "prepare_request",
+    "args": {
+     "type": "leave",
+     "fields": {
+      "leave_type": "vacation",
+      "start": "2026-12-09",
+      "end": "2026-12-11",
+      "note": "PTO"
+     }
+    },
+    "step": 4,
+    "turn": 3,
+    "t": 24019
+   },
+   {
+    "type": "action",
+    "action": {
+     "_id": "act_4901b311d9f5",
+     "kind": "create",
+     "type": "leave",
+     "tool": "prepare_request",
+     "status": "pending",
+     "emp_id": "E0023",
+     "session_id": "eval-act-leave-combo-5202d0",
+     "title": "请假 · 年假 12-09 至 12-11（3 个工作日）",
+     "summary": [
+      {
+       "label": "类型",
+       "value": "年假"
+      },
+      {
+       "label": "日期",
+       "value": "2026-12-09 至 2026-12-11"
+      },
+      {
+       "label": "工作日",
+       "value": "3 天"
+      },
+      {
+       "label": "备注",
+       "value": "PTO"
+      }
+     ],
+     "payload": {
+      "leave_type": "vacation",
+      "start": "2026-12-09",
+      "end": "2026-12-11",
+      "days": 3,
+      "note": "PTO"
+     },
+     "checks": [
+      {
+       "level": "ok",
+       "text": "日期有效，与已有假期不冲突"
+      }
+     ],
+     "blocking": false,
+     "approval_chain": [
+      {
+       "role": "manager",
+       "label": "直属经理",
+       "approver_id": "E0022",
+       "approver_name": "Lina Murphy",
+       "queue": null
+      }
+     ],
+     "target_request_id": null,
+     "result_request_id": null,
+     "amount_usd": null,
+     "created_at": "2026-12-07T07:32:47.330630+00:00",
+     "expires_at": "2026-12-07T08:02:47.330630+00:00",
+     "id": "act_4901b311d9f5"
+    },
+    "t": 24025
+   },
+   {
+    "type": "tool_end",
+    "tool": "prepare_request",
+    "args": {
+     "type": "leave",
+     "fields": {
+      "leave_type": "vacation",
+      "start": "2026-12-09",
+      "end": "2026-12-11",
+      "note": "PTO"
+     }
+    },
+    "status": "ok",
+    "turn": 3,
+    "ms": 5,
+    "step": 4,
+    "preview": "{\n \"action_id\": \"act_4901b311d9f5\",\n \"status\": \"awaiting_user_confirmation\",\n \"title\": \"请假 · 年假 12-09 至 12-11（3 个工作日）\",\n \"summary\": [\n  {\n   \"label\": \"类型\",\n   \"value\": \"年假\"\n  },\n  {\n   \"label\": \"日期\",\n   \"value\": \"2026-12-09 至 2026-12-11\"\n  },\n  {\n   \"label\": \"工作日\",\n   \"value\": \"3 天\"\n  },\n  {\n   \"label\": \"备注\",\n   \"value\": \"PTO\"\n  }\n ],\n \"checks\": [\n  {\n   \"level\": \"ok\",\n   \"text\": \"日期有效，与已有假期不冲突\"\n  }\n ],\n \"approval_chain\": [\n  {\n   \"label\": \"直属经理\",\n   \"approver_name\": \"Lina Murphy\"\n  }\n ],\n \"note\": \"A confirmation card is now shown to the user. Ask them to review it and click Confirm. Nothing has been submitted yet — never say it was submitted or approved.\"\n}",
+    "t": 24025
+   },
+   {
+    "type": "stage",
+    "stage": "verify",
+    "evidence": 7,
+    "t": 30783
+   },
+   {
+    "type": "verdict",
+    "passed": false,
+    "score": 0.0,
+    "issues": [
+     "年假天数和其他假别合计都与证据一致，但把请假日期解释成下周三到周五不准确，证据显示是2026-12-09至2026-12-11。",
+     "引用[S5]并未支持具体的年假余额口径或提交状态说明。"
+    ],
+    "t": 39580
+   },
+   {
+    "type": "stage",
+    "stage": "rewrite",
+    "issues": [
+     "年假天数和其他假别合计都与证据一致，但把请假日期解释成下周三到周五不准确，证据显示是2026-12-09至2026-12-11。",
+     "引用[S5]并未支持具体的年假余额口径或提交状态说明。"
+    ],
+    "t": 39580
+   },
+   {
+    "type": "stage",
+    "stage": "verify",
+    "evidence": 7,
+    "t": 41765
+   },
+   {
+    "type": "verdict",
+    "passed": true,
+    "score": 1.0,
+    "issues": [],
+    "t": 43003
+   },
+   {
+    "type": "result",
+    "actions": [
+     {
+      "_id": "act_4901b311d9f5",
+      "kind": "create",
+      "type": "leave",
+      "tool": "prepare_request",
+      "status": "pending",
+      "emp_id": "E0023",
+      "session_id": "eval-act-leave-combo-5202d0",
+      "title": "请假 · 年假 12-09 至 12-11（3 个工作日）",
+      "summary": [
+       {
+        "label": "类型",
+        "value": "年假"
+       },
+       {
+        "label": "日期",
+        "value": "2026-12-09 至 2026-12-11"
+       },
+       {
+        "label": "工作日",
+        "value": "3 天"
+       },
+       {
+        "label": "备注",
+        "value": "PTO"
+       }
+      ],
+      "payload": {
+       "leave_type": "vacation",
+       "start": "2026-12-09",
+       "end": "2026-12-11",
+       "days": 3,
+       "note": "PTO"
+      },
+      "checks": [
+       {
+        "level": "ok",
+        "text": "日期有效，与已有假期不冲突"
+       }
+      ],
+      "blocking": false,
+      "approval_chain": [
+       {
+        "role": "manager",
+        "label": "直属经理",
+        "approver_id": "E0022",
+        "approver_name": "Lina Murphy",
+        "queue": null
+       }
+      ],
+      "target_request_id": null,
+      "result_request_id": null,
+      "amount_usd": null,
+      "created_at": "2026-12-07T07:32:47.330630+00:00",
+      "expires_at": "2026-12-07T08:02:47.330630+00:00",
+      "id": "act_4901b311d9f5"
+     }
+    ],
+    "verification": {
+     "passed": true,
+     "score": 1.0,
+     "issues": [],
+     "retries": 1,
+     "mode": "agent"
+    },
+    "route": {
+     "type": "agent",
+     "runtime": "pi",
+     "steps": 4,
+     "tools": [
+      {
+       "tool": "load_skill",
+       "args": {
+        "name": "time-off"
+       },
+       "status": "ok",
+       "ms": 0,
+       "turn": 1
+      },
+      {
+       "tool": "search_policies",
+       "args": {
+        "queries": [
+         "annual leave taken year to date vacation balance India",
+         "India annual leave policy carry over accrual time off"
+        ],
+        "departments": [
+         "dept_people"
+        ]
+       },
+       "status": "ok",
+       "ms": 11757,
+       "turn": 1
+      },
+      {
+       "tool": "get_time_off",
+       "args": {
+        "year": 2026
+       },
+       "status": "ok",
+       "ms": 6265,
+       "turn": 2
+      },
+      {
+       "tool": "prepare_request",
+       "args": {
+        "type": "leave",
+        "fields": {
+         "leave_type": "vacation",
+         "start": "2026-12-09",
+         "end": "2026-12-11",
+         "note": "PTO"
+        }
+       },
+       "status": "ok",
+       "ms": 5,
+       "turn": 3
+      }
+     ],
+     "suggested_depts": [
+      "dept_people"
+     ]
+    }
+   }
+  ],
+  "act-leave-relative-date": [
+   {
+    "type": "stage",
+    "stage": "plan",
+    "suggested_depts": [
+     "dept_people"
+    ],
+    "skills": [],
+    "rules": 2,
+    "rule_names": [
+     "cite_source_rule",
+     "no_guess_rule"
+    ],
+    "catalog": [
+     "hr-services",
+     "requests",
+     "time-off",
+     "compensation",
+     "team",
+     "expense",
+     "purchase",
+     "travel",
+     "access",
+     "it-support",
+     "security",
+     "legal",
+     "people"
+    ],
+    "memory_chars": 22,
+    "calendar": true,
+    "base_tools": [
+     "search_policies",
+     "find_employee",
+     "load_skill"
+    ],
+    "t": 1
+   },
+   {
+    "type": "stage",
+    "stage": "agent",
+    "runtime": "pi",
+    "t": 1
+   },
+   {
+    "type": "turn",
+    "turn": 1,
+    "t": 1085
+   },
+   {
+    "type": "tool_start",
+    "tool": "load_skill",
+    "args": {
+     "name": "time-off"
+    },
+    "step": 1,
+    "turn": 1,
+    "t": 1086
+   },
+   {
+    "type": "tool_end",
+    "tool": "load_skill",
+    "args": {
+     "name": "time-off"
+    },
+    "status": "ok",
+    "turn": 1,
+    "ms": 0,
+    "step": 1,
+    "preview": "{\n \"name\": \"time-off\",\n \"title\": \"假期查询与请假\",\n \"references\": [\n  \"references/examples.md\"\n ],\n \"unlocked_tools\": [\n  \"get_time_off\",\n  \"prepare_request\"\n ],\n \"request_types\": [\n  {\n   \"type\": \"leave\",\n   \"title\": \"Leave request\",\n   \"fields\": {\n    \"type\": \"object\",\n    \"properties\": {\n     \"leave_type\": {\n      \"type\": \"string\",\n      \"enum\": [\n       \"vacation\",\n       \"sick\",\n       \"family\",\n       \"parental\",\n       \"unpaid\",\n       \"public_holiday_swap\"\n      ]\n     },\n     \"start\": {\n      \"type\": \"string\",\n      \"description\": \"YYYY-MM-DD\"\n     },\n     \"end\": {\n      \"type\": \"string\",\n      \"description\": \"YYYY-MM-DD\"\n     },\n     \"note\": {\n      \"type\": \"string\"\n     }\n    },\n    \"required\": [\n     \"leave_type\",\n     \"start\",\n     \"end\"\n    ],\n    \"additionalProperties\": false\n   }\n  }\n ]\n}",
+    "skill": {
+     "name": "time-off",
+     "title": "假期查询与请假",
+     "unlocked_tools": [
+      "get_time_off",
+      "prepare_request"
+     ],
+     "request_types": [
+      "leave"
+     ],
+     "chars": 3536
+    },
+    "t": 1086
+   },
+   {
+    "type": "turn",
+    "turn": 2,
+    "t": 3144
+   },
+   {
+    "type": "tool_start",
+    "tool": "get_time_off",
+    "args": {},
+    "step": 2,
+    "turn": 2,
+    "t": 3144
+   },
+   {
+    "type": "tool_end",
+    "tool": "get_time_off",
+    "args": {},
+    "status": "ok",
+    "turn": 2,
+    "ms": 3,
+    "step": 2,
+    "preview": "{\n \"emp_id\": \"E0023\",\n \"name\": \"Grace Patel\",\n \"country\": \"India\",\n \"year\": 2026,\n \"days_taken_by_type\": {\n  \"sick\": 2.0,\n  \"vacation\": 3.0,\n  \"family\": 3.0\n },\n \"total_days\": 8.0,\n \"vacation_days\": 3.0,\n \"sick_days_rolling_12m\": 2.0,\n \"statutory_min_leave_days\": 15,\n \"upcoming\": [],\n \"pending_requests\": [],\n \"note\": \"公司实行 Flexible PTO，没有固定余额；法定最低年假按所在国家折算为工作日（合成数据）。\",\n \"records\": [\n  {\n   \"id\": \"TO-E0023-2\",\n   \"emp_id\": \"E0023\",\n   \"type\": \"sick\",\n   \"start\": \"2026-03-22\",\n   \"end\": \"2026-03-22\",\n   \"days\": 1,\n   \"status\": \"approved\"\n  },\n  {\n   \"id\": \"TO-E0023-1\",\n   \"emp_id\": \"E0023\",\n   \"type\": \"vacation\",\n   \"start\": \"2026-04-10\",\n   \"end\": \"2026-04-11\",\n   \"days\": 2,\n   \"status\": \"approved\"\n  },\n  {\n   \"id\": \"TO-E0023-0\",\n   \"emp_id\": \"E0023\",\n   \"type\": \"vacation\",\n   \"start\": \"2026-08-11\",\n   \"end\": \"2026-08-11\",\n   \"days\": 1,\n   \"status\": \"approved\"\n  },\n  {\n   \"id\": \"TO-E0023-4\",\n   \"emp_id\": \"E0023\",\n   \"type\": \"family\",\n   \"start\": \"2026-09-17\",\n   \"end\": \"2026-09-19\",\n   \"days\": 3,\n   \"status\": \"approved\"\n  },\n  {\n   \"id\": \"TO-E0023-3\",\n   \"emp_id\": \"E0023\",\n   \"type\": \"sick\",\n   \"start\": \"2026-11-16\",\n   \"end\": \"2026-11-16\",\n   \"days\": 1,\n   \"status\": \"approved\"\n  }\n\n…",
+    "card": {
+     "title": "休假 · 2026",
+     "icon": "calendar",
+     "subtitle": "Grace Patel",
+     "blocks": [
+      {
+       "kind": "stats",
+       "items": [
+        {
+         "label": "今年已休",
+         "value": "8 天"
+        },
+        {
+         "label": "年假",
+         "value": "3 天",
+         "tone": "accent"
+        },
+        {
+         "label": "法定最低年假",
+         "value": "15 天",
+         "hint": "India"
+        },
+        {
+         "label": "病假（近 12 个月）",
+         "value": "2 天"
+        }
+       ]
+      },
+      {
+       "kind": "bars",
+       "items": [
+        {
+         "label": "已休",
+         "value": "8 天",
+         "max": 15.0,
+         "segments": [
+          {
+           "value": 2.0,
+           "tone": "warn",
+           "label": "病假"
+          },
+          {
+           "value": 3.0,
+           "tone": "accent",
+           "label": "年假"
+          },
+          {
+           "value": 3.0,
+           "tone": "info",
+           "label": "家事假"
+          }
+         ],
+         "marker": {
+          "value": 15.0,
+          "label": "法定 15"
+         }
+        }
+       ],
+       "legend": [
+        {
+         "label": "病假 2",
+         "tone": "warn"
+        },
+        {
+         "label": "年假 3",
+         "tone": "accent"
+        },
+        {
+         "label": "家事假 3",
+         "tone": "info"
+        }
+       ]
+      },
+      {
+       "kind": "table",
+       "columns": [
+        "开始",
+        "结束",
+        "类型",
+        "天数"
+       ],
+       "rows": [
+        [
+         "2026-11-16",
+         "2026-11-16",
+         "病假",
+         1
+        ],
+        [
+         "2026-09-17",
+         "2026-09-19",
+         "家事假",
+         3
+        ],
+        [
+         "2026-08-11",
+         "2026-08-11",
+         "年假",
+         1
+        ],
+        [
+         "2026-04-10",
+         "2026-04-11",
+         "年假",
+         2
+        ],
+        [
+         "2026-03-22",
+         "2026-03-22",
+         "病假",
+         1
+        ]
+       ]
+      }
+     ],
+     "tool": "get_time_off",
+     "seq": 2
+    },
+    "t": 3147
+   },
+   {
+    "type": "turn",
+    "turn": 3,
+    "t": 5136
+   },
+   {
+    "type": "tool_start",
+    "tool": "search_policies",
+    "args": {
+     "queries": [
+      "Flexible PTO no specific limit days per year",
+      "India statutory minimum leave days GitLab",
+      "vacation leave request manager approval"
+     ],
+     "departments": [
+      "dept_people"
+     ]
+    },
+    "step": 3,
+    "turn": 3,
+    "t": 5136
+   },
+   {
+    "type": "tool_end",
+    "tool": "search_policies",
+    "args": {
+     "queries": [
+      "Flexible PTO no specific limit days per year",
+      "India statutory minimum leave days GitLab",
+      "vacation leave request manager approval"
+     ],
+     "departments": [
+      "dept_people"
+     ]
+    },
+    "status": "ok",
+    "turn": 3,
+    "ms": 19881,
+    "step": 3,
+    "preview": "{\n \"results\": [\n  {\n   \"source_id\": \"S1\",\n   \"title\": \"Time Off Types\",\n   \"text\": \"GitLab does not set a specific limit on the amount of PTO a team member can take per year. However, for time off exceeding 25 consecutive calendar days (includi\"\n  },\n  {\n   \"source_id\": \"S2\",\n   \"title\": \"Leave Types\",\n   \"text\": \"If you need additional time after your Parental Leave:\\nYou may utilize GitLab's Flexible Paid Time Off policy with manager coordination. If business critical de\"\n  },\n  {\n   \"source_id\": \"S3\",\n   \"title\": \"Time Off Types\",\n   \"text\": \"Discuss planned time off with your manager first and provide as much notice as possible, but at least twice as many days as your planned time off (e.g., 6 busin\"\n  },\n  {\n   \"source_id\": \"S4\",\n   \"title\": \"Time Off Types\",\n   \"text\": \"GitLab offers a Flexible PTO policy that empowers team members to take the time they need while ensuring business continuity. This policy reflects our Ownership\"\n  },\n  {\n   \"source_id\": \"S5\",\n   \"title\": \"Time Off and Absence at GitLab\",\n   \"text\": \"We use two terms to organize our policies, and we recognize that terminology varies globally.\\n1. **\\\"Time off\\\"** (also called annual leave, holiday, or vacation\n…",
+    "hits": [
+     {
+      "title": "Time Off Types",
+      "dept": "dept_people",
+      "source_id": "S1",
+      "section": "Time Off Types / Flexible Paid Time Off (PTO) / Overview"
+     },
+     {
+      "title": "Leave Types",
+      "dept": "dept_people",
+      "source_id": "S2",
+      "section": "Leave Types / GitLab Parental Leave / Supplement with Paid Time Off"
+     },
+     {
+      "title": "Time Off Types",
+      "dept": "dept_people",
+      "source_id": "S3",
+      "section": "Time Off Types / Flexible Paid Time Off (PTO) / PTO Protocols (Planning and Coordination)"
+     },
+     {
+      "title": "Time Off Types",
+      "dept": "dept_people",
+      "source_id": "S4",
+      "section": "Time Off Types / Flexible Paid Time Off (PTO) / Overview"
+     },
+     {
+      "title": "Time Off and Absence at GitLab",
+      "dept": "dept_people",
+      "source_id": "S5",
+      "section": "Time Off and Absence at GitLab /  / About Our Terminology"
+     }
+    ],
+    "widened_from": null,
+    "expanded": [
+     {
+      "term": "PTO",
+      "canonical": "paid time off"
+     }
+    ],
+    "t": 25017
+   },
+   {
+    "type": "turn",
+    "turn": 4,
+    "t": 31759
+   },
+   {
+    "type": "tool_start",
+    "tool": "prepare_request",
+    "args": {
+     "type": "leave",
+     "fields": {
+      "leave_type": "vacation",
+      "start": "2026-12-09",
+      "end": "2026-12-11",
+      "note": "planned time off"
+     }
+    },
+    "step": 4,
+    "turn": 4,
+    "t": 31759
+   },
+   {
+    "type": "action",
+    "action": {
+     "_id": "act_b1fcd4cd05dd",
+     "kind": "create",
+     "type": "leave",
+     "tool": "prepare_request",
+     "status": "pending",
+     "emp_id": "E0023",
+     "session_id": "eval-act-leave-relative-date-2f7a86",
+     "title": "请假 · 年假 12-09 至 12-11（3 个工作日）",
+     "summary": [
+      {
+       "label": "类型",
+       "value": "年假"
+      },
+      {
+       "label": "日期",
+       "value": "2026-12-09 至 2026-12-11"
+      },
+      {
+       "label": "工作日",
+       "value": "3 天"
+      },
+      {
+       "label": "备注",
+       "value": "planned time off"
+      }
+     ],
+     "payload": {
+      "leave_type": "vacation",
+      "start": "2026-12-09",
+      "end": "2026-12-11",
+      "days": 3,
+      "note": "planned time off"
+     },
+     "checks": [
+      {
+       "level": "ok",
+       "text": "日期有效，与已有假期不冲突"
+      }
+     ],
+     "blocking": false,
+     "approval_chain": [
+      {
+       "role": "manager",
+       "label": "直属经理",
+       "approver_id": "E0022",
+       "approver_name": "Lina Murphy",
+       "queue": null
+      }
+     ],
+     "target_request_id": null,
+     "result_request_id": null,
+     "amount_usd": null,
+     "created_at": "2026-12-07T07:32:54.113240+00:00",
+     "expires_at": "2026-12-07T08:02:54.113240+00:00",
+     "id": "act_b1fcd4cd05dd"
+    },
+    "t": 31784
+   },
+   {
+    "type": "tool_end",
+    "tool": "prepare_request",
+    "args": {
+     "type": "leave",
+     "fields": {
+      "leave_type": "vacation",
+      "start": "2026-12-09",
+      "end": "2026-12-11",
+      "note": "planned time off"
+     }
+    },
+    "status": "ok",
+    "turn": 4,
+    "ms": 24,
+    "step": 4,
+    "preview": "{\n \"action_id\": \"act_b1fcd4cd05dd\",\n \"status\": \"awaiting_user_confirmation\",\n \"title\": \"请假 · 年假 12-09 至 12-11（3 个工作日）\",\n \"summary\": [\n  {\n   \"label\": \"类型\",\n   \"value\": \"年假\"\n  },\n  {\n   \"label\": \"日期\",\n   \"value\": \"2026-12-09 至 2026-12-11\"\n  },\n  {\n   \"label\": \"工作日\",\n   \"value\": \"3 天\"\n  },\n  {\n   \"label\": \"备注\",\n   \"value\": \"planned time off\"\n  }\n ],\n \"checks\": [\n  {\n   \"level\": \"ok\",\n   \"text\": \"日期有效，与已有假期不冲突\"\n  }\n ],\n \"approval_chain\": [\n  {\n   \"label\": \"直属经理\",\n   \"approver_name\": \"Lina Murphy\"\n  }\n ],\n \"note\": \"A confirmation card is now shown to the user. Ask them to review it and click Confirm. Nothing has been submitted yet — never say it was submitted or approved.\"\n}",
+    "t": 31784
+   },
+   {
+    "type": "stage",
+    "stage": "verify",
+    "evidence": 7,
+    "t": 40557
+   },
+   {
+    "type": "verdict",
+    "passed": false,
+    "score": 0.18,
+    "issues": [
+     "把“已帮你提交/审批通过”说成了事实，但证据显示只是等待用户确认，尚未提交。",
+     "“你今年已休年假3天，法定最低年假为15天”虽来自工具结果，但与本次请假请求无关，不应作为对问题的直接答复。"
+    ],
+    "t": 42999
+   },
+   {
+    "type": "stage",
+    "stage": "rewrite",
+    "issues": [
+     "把“已帮你提交/审批通过”说成了事实，但证据显示只是等待用户确认，尚未提交。",
+     "“你今年已休年假3天，法定最低年假为15天”虽来自工具结果，但与本次请假请求无关，不应作为对问题的直接答复。"
+    ],
+    "t": 42999
+   },
+   {
+    "type": "stage",
+    "stage": "verify",
+    "evidence": 7,
+    "t": 45484
+   },
+   {
+    "type": "verdict",
+    "passed": true,
+    "score": 1.0,
+    "issues": [],
+    "t": 46940
+   },
+   {
+    "type": "result",
+    "actions": [
+     {
+      "_id": "act_b1fcd4cd05dd",
+      "kind": "create",
+      "type": "leave",
+      "tool": "prepare_request",
+      "status": "pending",
+      "emp_id": "E0023",
+      "session_id": "eval-act-leave-relative-date-2f7a86",
+      "title": "请假 · 年假 12-09 至 12-11（3 个工作日）",
+      "summary": [
+       {
+        "label": "类型",
+        "value": "年假"
+       },
+       {
+        "label": "日期",
+        "value": "2026-12-09 至 2026-12-11"
+       },
+       {
+        "label": "工作日",
+        "value": "3 天"
+       },
+       {
+        "label": "备注",
+        "value": "planned time off"
+       }
+      ],
+      "payload": {
+       "leave_type": "vacation",
+       "start": "2026-12-09",
+       "end": "2026-12-11",
+       "days": 3,
+       "note": "planned time off"
+      },
+      "checks": [
+       {
+        "level": "ok",
+        "text": "日期有效，与已有假期不冲突"
+       }
+      ],
+      "blocking": false,
+      "approval_chain": [
+       {
+        "role": "manager",
+        "label": "直属经理",
+        "approver_id": "E0022",
+        "approver_name": "Lina Murphy",
+        "queue": null
+       }
+      ],
+      "target_request_id": null,
+      "result_request_id": null,
+      "amount_usd": null,
+      "created_at": "2026-12-07T07:32:54.113240+00:00",
+      "expires_at": "2026-12-07T08:02:54.113240+00:00",
+      "id": "act_b1fcd4cd05dd"
+     }
+    ],
+    "verification": {
+     "passed": true,
+     "score": 1.0,
+     "issues": [],
+     "retries": 1,
+     "mode": "agent"
+    },
+    "route": {
+     "type": "agent",
+     "runtime": "pi",
+     "steps": 4,
+     "tools": [
+      {
+       "tool": "load_skill",
+       "args": {
+        "name": "time-off"
+       },
+       "status": "ok",
+       "ms": 0,
+       "turn": 1
+      },
+      {
+       "tool": "get_time_off",
+       "args": {},
+       "status": "ok",
+       "ms": 3,
+       "turn": 2
+      },
+      {
+       "tool": "search_policies",
+       "args": {
+        "queries": [
+         "Flexible PTO no specific limit days per year",
+         "India statutory minimum leave days GitLab",
+         "vacation leave request manager approval"
+        ],
+        "departments": [
+         "dept_people"
+        ]
+       },
+       "status": "ok",
+       "ms": 19881,
+       "turn": 3
+      },
+      {
+       "tool": "prepare_request",
+       "args": {
+        "type": "leave",
+        "fields": {
+         "leave_type": "vacation",
+         "start": "2026-12-09",
+         "end": "2026-12-11",
+         "note": "planned time off"
+        }
+       },
+       "status": "ok",
+       "ms": 24,
+       "turn": 4
+      }
+     ],
+     "suggested_depts": [
+      "dept_people"
+     ]
+    }
+   }
+  ],
+  "act-letter": [
+   {
+    "type": "stage",
+    "stage": "plan",
+    "suggested_depts": [
+     "dept_people"
+    ],
+    "skills": [],
+    "rules": 2,
+    "rule_names": [
+     "cite_source_rule",
+     "no_guess_rule"
+    ],
+    "catalog": [
+     "hr-services",
+     "requests",
+     "time-off",
+     "compensation",
+     "team",
+     "expense",
+     "purchase",
+     "travel",
+     "access",
+     "it-support",
+     "security",
+     "legal",
+     "people"
+    ],
+    "memory_chars": 31,
+    "calendar": true,
+    "base_tools": [
+     "search_policies",
+     "find_employee",
+     "load_skill"
+    ],
+    "t": 1
+   },
+   {
+    "type": "stage",
+    "stage": "agent",
+    "runtime": "pi",
+    "t": 1
+   },
+   {
+    "type": "turn",
+    "turn": 1,
+    "t": 1881
+   },
+   {
+    "type": "tool_start",
+    "tool": "load_skill",
+    "args": {
+     "name": "hr-services"
+    },
+    "step": 1,
+    "turn": 1,
+    "t": 1881
+   },
+   {
+    "type": "tool_end",
+    "tool": "load_skill",
+    "args": {
+     "name": "hr-services"
+    },
+    "status": "ok",
+    "turn": 1,
+    "ms": 0,
+    "step": 1,
+    "preview": "{\n \"name\": \"hr-services\",\n \"title\": \"证明信、个人信息、内推与搬迁\",\n \"references\": [\n  \"references/examples.md\"\n ],\n \"unlocked_tools\": [\n  \"prepare_request\"\n ],\n \"request_types\": [\n  {\n   \"type\": \"letter\",\n   \"title\": \"Employment / income / visa support letter\",\n   \"fields\": {\n    \"type\": \"object\",\n    \"properties\": {\n     \"letter_type\": {\n      \"type\": \"string\",\n      \"enum\": [\n       \"employment_verification\",\n       \"income\",\n       \"visa_support\"\n      ]\n     },\n     \"addressee\": {\n      \"type\": \"string\"\n     },\n     \"purpose\": {\n      \"type\": \"string\"\n     },\n     \"include_salary\": {\n      \"type\": \"boolean\"\n     }\n    },\n    \"required\": [\n     \"letter_type\",\n     \"addressee\",\n     \"purpose\"\n    ],\n    \"additionalProperties\": false\n   }\n  },\n  {\n   \"type\": \"profile_change\",\n   \"title\": \"Personal profile change\",\n   \"fields\": {\n    \"type\": \"object\",\n    \"properties\": {\n     \"field\": {\n      \"type\": \"string\",\n      \"enum\": [\n       \"address\",\n       \"legal_name\",\n       \"emergency_contact\",\n       \"preferred_name\"\n      ]\n     },\n     \"new_value\": {\n      \"type\": \"string\"\n     }\n    },\n    \"required\": [\n     \"field\",\n     \"new_value\"\n    ],\n    \"additionalProperties\": false\n   }\n  },\n  {\n   \"t\n…",
+    "skill": {
+     "name": "hr-services",
+     "title": "证明信、个人信息、内推与搬迁",
+     "unlocked_tools": [
+      "prepare_request"
+     ],
+     "request_types": [
+      "letter",
+      "profile_change",
+      "referral",
+      "relocation"
+     ],
+     "chars": 3305
+    },
+    "t": 1882
+   },
+   {
+    "type": "turn",
+    "turn": 2,
+    "t": 3590
+   },
+   {
+    "type": "tool_start",
+    "tool": "search_policies",
+    "args": {
+     "queries": [
+      "employment verification letter visa support consulate addressee purpose include salary",
+      "visa support letter request process employment verification letter not sponsorship",
+      "People Operations response timeline letters of employment"
+     ],
+     "departments": [
+      "dept_people"
+     ]
+    },
+    "step": 2,
+    "turn": 2,
+    "t": 3590
+   },
+   {
+    "type": "tool_end",
+    "tool": "search_policies",
+    "args": {
+     "queries": [
+      "employment verification letter visa support consulate addressee purpose include salary",
+      "visa support letter request process employment verification letter not sponsorship",
+      "People Operations response timeline letters of employment"
+     ],
+     "departments": [
+      "dept_people"
+     ]
+    },
+    "status": "ok",
+    "turn": 2,
+    "ms": 26251,
+    "step": 2,
+    "preview": "{\n \"results\": [\n  {\n   \"source_id\": \"S1\",\n   \"title\": \"People Group\",\n   \"text\": \"| Responsibility | Response Timeline |\\n| -------------- | ----------------- |\\n| Onboarding | 2 weeks prior to start date |\\n| Offboarding | Immediate action for \"\n  },\n  {\n   \"source_id\": \"S2\",\n   \"title\": \"Visas\",\n   \"text\": \"tion or reach out to People Operations via Compass to confirm that it is a visa we can accept.\\nWill you now or in the future require sponsorship for an employme\"\n  },\n  {\n   \"source_id\": \"S3\",\n   \"title\": \"Visas\",\n   \"text\": \"For our purposes, visa sponsorship is defined as the requirement that a company or individual support a foreign national’s visa application. Sponsorship may be \"\n  },\n  {\n   \"source_id\": \"S4\",\n   \"title\": \"Visas\",\n   \"text\": \"This visa is available to Canadian or Mexican nationals in eligible roles. TN Visas are tied to a specific employer but do not place compliance obligations on t\"\n  },\n  {\n   \"source_id\": \"S5\",\n   \"title\": \"Visas\",\n   \"text\": \"Grants work rights for the duration of an employment relationship and does not require employer sponsorship. GitLab can assist with providing a local employment\"\n  }\n ],\n \"note\": \"\"\n}",
+    "hits": [
+     {
+      "title": "People Group",
+      "dept": "dept_people",
+      "source_id": "S1",
+      "section": "People Group / People Operations Responsibilities & Response Timeline / People Operations Team"
+     },
+     {
+      "title": "Visas",
+      "dept": "dept_people",
+      "source_id": "S2",
+      "section": "Visas / How to talk to candidates about work authorization"
+     },
+     {
+      "title": "Visas",
+      "dept": "dept_people",
+      "source_id": "S3",
+      "section": "Visas / Visa and Sponsorship Policy"
+     },
+     {
+      "title": "Visas",
+      "dept": "dept_people",
+      "source_id": "S4",
+      "section": "Visas / Highly Skilled Candidates (Ireland and EU Blue Card processes) / Other visas GitLab may be able to accept / USA TN Visa (USMCA)"
+     },
+     {
+      "title": "Visas",
+      "dept": "dept_people",
+      "source_id": "S5",
+      "section": "Visas / Highly Skilled Candidates (Ireland and EU Blue Card processes) / Other visas GitLab may be able to accept / India Employment Visa"
+     }
+    ],
+    "widened_from": null,
+    "expanded": [],
+    "t": 29842
+   },
+   {
+    "type": "turn",
+    "turn": 3,
+    "t": 37204
+   },
+   {
+    "type": "tool_start",
+    "tool": "prepare_request",
+    "args": {
+     "type": "letter",
+     "fields": {
+      "letter_type": "employment_verification",
+      "addressee": "Consulate General of France",
+      "purpose": "Visa application for France",
+      "include_salary": false
+     }
+    },
+    "step": 3,
+    "turn": 3,
+    "t": 37204
+   },
+   {
+    "type": "action",
+    "action": {
+     "_id": "act_bbfdf0855bb8",
+     "kind": "create",
+     "type": "letter",
+     "tool": "prepare_request",
+     "status": "pending",
+     "emp_id": "E0076",
+     "session_id": "eval-act-letter-8d6699",
+     "title": "证明信 · 在职证明",
+     "summary": [
+      {
+       "label": "类型",
+       "value": "在职证明"
+      },
+      {
+       "label": "收件方",
+       "value": "Consulate General of France"
+      },
+      {
+       "label": "用途",
+       "value": "Visa application for France"
+      },
+      {
+       "label": "包含薪资",
+       "value": "否"
+      }
+     ],
+     "payload": {
+      "letter_type": "employment_verification",
+      "addressee": "Consulate General of France",
+      "purpose": "Visa application for France",
+      "include_salary": false
+     },
+     "checks": [],
+     "blocking": false,
+     "approval_chain": [
+      {
+       "role": "people_ops",
+       "label": "People Ops",
+       "approver_id": null,
+       "approver_name": "Diego Kowalski",
+       "queue": "people_ops"
+      }
+     ],
+     "target_request_id": null,
+     "result_request_id": null,
+     "amount_usd": null,
+     "created_at": "2026-12-07T07:33:46.513535+00:00",
+     "expires_at": "2026-12-07T08:03:46.513535+00:00",
+     "id": "act_bbfdf0855bb8"
+    },
+    "t": 37219
+   },
+   {
+    "type": "tool_end",
+    "tool": "prepare_request",
+    "args": {
+     "type": "letter",
+     "fields": {
+      "letter_type": "employment_verification",
+      "addressee": "Consulate General of France",
+      "purpose": "Visa application for France",
+      "include_salary": false
+     }
+    },
+    "status": "ok",
+    "turn": 3,
+    "ms": 15,
+    "step": 3,
+    "preview": "{\n \"action_id\": \"act_bbfdf0855bb8\",\n \"status\": \"awaiting_user_confirmation\",\n \"title\": \"证明信 · 在职证明\",\n \"summary\": [\n  {\n   \"label\": \"类型\",\n   \"value\": \"在职证明\"\n  },\n  {\n   \"label\": \"收件方\",\n   \"value\": \"Consulate General of France\"\n  },\n  {\n   \"label\": \"用途\",\n   \"value\": \"Visa application for France\"\n  },\n  {\n   \"label\": \"包含薪资\",\n   \"value\": \"否\"\n  }\n ],\n \"checks\": [],\n \"approval_chain\": [\n  {\n   \"label\": \"People Ops\",\n   \"approver_name\": \"Diego Kowalski\"\n  }\n ],\n \"note\": \"A confirmation card is now shown to the user. Ask them to review it and click Confirm. Nothing has been submitted yet — never say it was submitted or approved.\"\n}",
+    "t": 37219
+   },
+   {
+    "type": "stage",
+    "stage": "verify",
+    "evidence": 6,
+    "t": 44633
+   },
+   {
+    "type": "verdict",
+    "passed": true,
+    "score": 1.0,
+    "issues": [],
+    "t": 45789
+   },
+   {
+    "type": "result",
+    "actions": [
+     {
+      "_id": "act_bbfdf0855bb8",
+      "kind": "create",
+      "type": "letter",
+      "tool": "prepare_request",
+      "status": "pending",
+      "emp_id": "E0076",
+      "session_id": "eval-act-letter-8d6699",
+      "title": "证明信 · 在职证明",
+      "summary": [
+       {
+        "label": "类型",
+        "value": "在职证明"
+       },
+       {
+        "label": "收件方",
+        "value": "Consulate General of France"
+       },
+       {
+        "label": "用途",
+        "value": "Visa application for France"
+       },
+       {
+        "label": "包含薪资",
+        "value": "否"
+       }
+      ],
+      "payload": {
+       "letter_type": "employment_verification",
+       "addressee": "Consulate General of France",
+       "purpose": "Visa application for France",
+       "include_salary": false
+      },
+      "checks": [],
+      "blocking": false,
+      "approval_chain": [
+       {
+        "role": "people_ops",
+        "label": "People Ops",
+        "approver_id": null,
+        "approver_name": "Diego Kowalski",
+        "queue": "people_ops"
+       }
+      ],
+      "target_request_id": null,
+      "result_request_id": null,
+      "amount_usd": null,
+      "created_at": "2026-12-07T07:33:46.513535+00:00",
+      "expires_at": "2026-12-07T08:03:46.513535+00:00",
+      "id": "act_bbfdf0855bb8"
+     }
+    ],
+    "verification": {
+     "passed": true,
+     "score": 1.0,
+     "issues": [],
+     "retries": 0,
+     "mode": "agent"
+    },
+    "route": {
+     "type": "agent",
+     "runtime": "pi",
+     "steps": 3,
+     "tools": [
+      {
+       "tool": "load_skill",
+       "args": {
+        "name": "hr-services"
+       },
+       "status": "ok",
+       "ms": 0,
+       "turn": 1
+      },
+      {
+       "tool": "search_policies",
+       "args": {
+        "queries": [
+         "employment verification letter visa support consulate addressee purpose include salary",
+         "visa support letter request process employment verification letter not sponsorship",
+         "People Operations response timeline letters of employment"
+        ],
+        "departments": [
+         "dept_people"
+        ]
+       },
+       "status": "ok",
+       "ms": 26251,
+       "turn": 2
+      },
+      {
+       "tool": "prepare_request",
+       "args": {
+        "type": "letter",
+        "fields": {
+         "letter_type": "employment_verification",
+         "addressee": "Consulate General of France",
+         "purpose": "Visa application for France",
+         "include_salary": false
+        }
+       },
+       "status": "ok",
+       "ms": 15,
+       "turn": 3
+      }
+     ],
+     "suggested_depts": [
+      "dept_people"
+     ]
+    }
+   }
+  ],
+  "act-offboard-ic": [
+   {
+    "type": "stage",
+    "stage": "plan",
+    "suggested_depts": [
+     "dept_people",
+     "dept_it",
+     "dept_security"
+    ],
+    "skills": [],
+    "rules": 2,
+    "rule_names": [
+     "cite_source_rule",
+     "no_guess_rule"
+    ],
+    "catalog": [
+     "hr-services",
+     "requests",
+     "time-off",
+     "compensation",
+     "expense",
+     "purchase",
+     "travel",
+     "access",
+     "it-support",
+     "security",
+     "legal",
+     "people"
+    ],
+    "memory_chars": 34,
+    "calendar": true,
+    "base_tools": [
+     "search_policies",
+     "find_employee",
+     "load_skill"
+    ],
+    "t": 1
+   },
+   {
+    "type": "stage",
+    "stage": "agent",
+    "runtime": "pi",
+    "t": 1
+   },
+   {
+    "type": "turn",
+    "turn": 1,
+    "t": 8076
+   },
+   {
+    "type": "tool_start",
+    "tool": "find_employee",
+    "args": {
+     "name": "Hugo Clarke"
+    },
+    "step": 1,
+    "turn": 1,
+    "t": 8076
+   },
+   {
+    "type": "tool_end",
+    "tool": "find_employee",
+    "args": {
+     "name": "Hugo Clarke"
+    },
+    "status": "ok",
+    "turn": 1,
+    "ms": 23,
+    "step": 1,
+    "preview": "{\n \"matches\": [\n  {\n   \"emp_id\": \"E0028\",\n   \"name\": \"Hugo Clarke\",\n   \"email\": \"hugo.clarke@example.com\",\n   \"dept_id\": \"dept_finance\",\n   \"title\": \"Principal Expense\",\n   \"level\": \"Principal\",\n   \"country\": \"Brazil\",\n   \"manager_id\": \"E0023\",\n   \"manager_name\": \"Grace Patel\"\n  }\n ]\n}",
+    "card": {
+     "title": "员工",
+     "icon": "user",
+     "blocks": [
+      {
+       "kind": "table",
+       "columns": [
+        "姓名",
+        "职位",
+        "部门",
+        "经理"
+       ],
+       "rows": [
+        [
+         "Hugo Clarke",
+         "Principal Expense",
+         "dept_finance",
+         "Grace Patel"
+        ]
+       ]
+      }
+     ],
+     "tool": "find_employee",
+     "seq": 1
+    },
+    "t": 8100
+   },
+   {
+    "type": "turn",
+    "turn": 2,
+    "t": 10410
+   },
+   {
+    "type": "tool_start",
+    "tool": "load_skill",
+    "args": {
+     "name": "requests"
+    },
+    "step": 2,
+    "turn": 2,
+    "t": 10410
+   },
+   {
+    "type": "tool_end",
+    "tool": "load_skill",
+    "args": {
+     "name": "requests"
+    },
+    "status": "ok",
+    "turn": 2,
+    "ms": 0,
+    "step": 2,
+    "preview": "{\n \"name\": \"requests\",\n \"title\": \"我的申请与待我审批\",\n \"references\": [\n  \"references/examples.md\"\n ],\n \"unlocked_tools\": [\n  \"get_requests\",\n  \"prepare_request\",\n  \"decide_request\"\n ]\n}",
+    "skill": {
+     "name": "requests",
+     "title": "我的申请与待我审批",
+     "unlocked_tools": [
+      "get_requests",
+      "prepare_request",
+      "decide_request"
+     ],
+     "request_types": [],
+     "chars": 3170
+    },
+    "t": 10410
+   },
+   {
+    "type": "turn",
+    "turn": 3,
+    "t": 16918
+   },
+   {
+    "type": "tool_start",
+    "tool": "load_skill",
+    "args": {
+     "name": "hr-services"
+    },
+    "step": 3,
+    "turn": 3,
+    "t": 16918
+   },
+   {
+    "type": "tool_end",
+    "tool": "load_skill",
+    "args": {
+     "name": "hr-services"
+    },
+    "status": "ok",
+    "turn": 3,
+    "ms": 0,
+    "step": 3,
+    "preview": "{\n \"name\": \"hr-services\",\n \"title\": \"证明信、个人信息、内推与搬迁\",\n \"references\": [\n  \"references/examples.md\"\n ],\n \"unlocked_tools\": [\n  \"prepare_request\"\n ],\n \"request_types\": [\n  {\n   \"type\": \"letter\",\n   \"title\": \"Employment / income / visa support letter\",\n   \"fields\": {\n    \"type\": \"object\",\n    \"properties\": {\n     \"letter_type\": {\n      \"type\": \"string\",\n      \"enum\": [\n       \"employment_verification\",\n       \"income\",\n       \"visa_support\"\n      ]\n     },\n     \"addressee\": {\n      \"type\": \"string\"\n     },\n     \"purpose\": {\n      \"type\": \"string\"\n     },\n     \"include_salary\": {\n      \"type\": \"boolean\"\n     }\n    },\n    \"required\": [\n     \"letter_type\",\n     \"addressee\",\n     \"purpose\"\n    ],\n    \"additionalProperties\": false\n   }\n  },\n  {\n   \"type\": \"profile_change\",\n   \"title\": \"Personal profile change\",\n   \"fields\": {\n    \"type\": \"object\",\n    \"properties\": {\n     \"field\": {\n      \"type\": \"string\",\n      \"enum\": [\n       \"address\",\n       \"legal_name\",\n       \"emergency_contact\",\n       \"preferred_name\"\n      ]\n     },\n     \"new_value\": {\n      \"type\": \"string\"\n     }\n    },\n    \"required\": [\n     \"field\",\n     \"new_value\"\n    ],\n    \"additionalProperties\": false\n   }\n  },\n  {\n   \"t\n…",
+    "skill": {
+     "name": "hr-services",
+     "title": "证明信、个人信息、内推与搬迁",
+     "unlocked_tools": [
+      "prepare_request"
+     ],
+     "request_types": [
+      "letter",
+      "profile_change",
+      "referral",
+      "relocation"
+     ],
+     "chars": 3305
+    },
+    "t": 16918
+   },
+   {
+    "type": "turn",
+    "turn": 4,
+    "t": 18906
+   },
+   {
+    "type": "tool_start",
+    "tool": "load_skill",
+    "args": {
+     "name": "offboarding"
+    },
+    "step": 4,
+    "turn": 4,
+    "t": 18906
+   },
+   {
+    "type": "tool_end",
+    "tool": "load_skill",
+    "args": {
+     "name": "offboarding"
+    },
+    "status": "not_found",
+    "turn": 4,
+    "ms": 0,
+    "step": 4,
+    "preview": "{\n \"error\": \"No skill named 'offboarding'. Available: hr-services, requests, time-off, compensation, expense, purchase, travel, access, it-support, security, legal, people\",\n \"code\": \"not_found\"\n}",
+    "error": "No skill named 'offboarding'. Available: hr-services, requests, time-off, compensation, expense, purchase, travel, access, it-support, security, legal, people",
+    "t": 18907
+   },
+   {
+    "type": "stage",
+    "stage": "verify",
+    "evidence": 1,
+    "t": 27642
+   },
+   {
+    "type": "verdict",
+    "passed": false,
+    "score": 0.83,
+    "issues": [
+     "证据没有说明当前技能里不存在离职流程发起功能。",
+     "证据只提到离职证明相关事项联系 People Ops，没有支持“发起员工离职/入职变动也需要由相关流程或 People Ops 处理”的具体规则。",
+     "引用[S1]与给定证据不一致，因为原始证据并未包含该完整表述。"
+    ],
+    "t": 35080
+   },
+   {
+    "type": "stage",
+    "stage": "rewrite",
+    "issues": [
+     "证据没有说明当前技能里不存在离职流程发起功能。",
+     "证据只提到离职证明相关事项联系 People Ops，没有支持“发起员工离职/入职变动也需要由相关流程或 People Ops 处理”的具体规则。",
+     "引用[S1]与给定证据不一致，因为原始证据并未包含该完整表述。"
+    ],
+    "t": 35080
+   },
+   {
+    "type": "turn",
+    "turn": 5,
+    "t": 42507
+   },
+   {
+    "type": "tool_start",
+    "tool": "load_skill",
+    "args": {
+     "name": "hr-services"
+    },
+    "step": 5,
+    "turn": 5,
+    "t": 42507
+   },
+   {
+    "type": "tool_end",
+    "tool": "load_skill",
+    "args": {
+     "name": "hr-services"
+    },
+    "status": "ok",
+    "turn": 5,
+    "ms": 0,
+    "step": 5,
+    "preview": "{\n \"name\": \"hr-services\",\n \"title\": \"证明信、个人信息、内推与搬迁\",\n \"references\": [\n  \"references/examples.md\"\n ],\n \"unlocked_tools\": [\n  \"prepare_request\"\n ],\n \"request_types\": [\n  {\n   \"type\": \"letter\",\n   \"title\": \"Employment / income / visa support letter\",\n   \"fields\": {\n    \"type\": \"object\",\n    \"properties\": {\n     \"letter_type\": {\n      \"type\": \"string\",\n      \"enum\": [\n       \"employment_verification\",\n       \"income\",\n       \"visa_support\"\n      ]\n     },\n     \"addressee\": {\n      \"type\": \"string\"\n     },\n     \"purpose\": {\n      \"type\": \"string\"\n     },\n     \"include_salary\": {\n      \"type\": \"boolean\"\n     }\n    },\n    \"required\": [\n     \"letter_type\",\n     \"addressee\",\n     \"purpose\"\n    ],\n    \"additionalProperties\": false\n   }\n  },\n  {\n   \"type\": \"profile_change\",\n   \"title\": \"Personal profile change\",\n   \"fields\": {\n    \"type\": \"object\",\n    \"properties\": {\n     \"field\": {\n      \"type\": \"string\",\n      \"enum\": [\n       \"address\",\n       \"legal_name\",\n       \"emergency_contact\",\n       \"preferred_name\"\n      ]\n     },\n     \"new_value\": {\n      \"type\": \"string\"\n     }\n    },\n    \"required\": [\n     \"field\",\n     \"new_value\"\n    ],\n    \"additionalProperties\": false\n   }\n  },\n  {\n   \"t\n…",
+    "skill": {
+     "name": "hr-services",
+     "title": "证明信、个人信息、内推与搬迁",
+     "unlocked_tools": [
+      "prepare_request"
+     ],
+     "request_types": [
+      "letter",
+      "profile_change",
+      "referral",
+      "relocation"
+     ],
+     "chars": 3305
+    },
+    "t": 42507
+   },
+   {
+    "type": "stage",
+    "stage": "verify",
+    "evidence": 1,
+    "t": 50147
+   },
+   {
+    "type": "verdict",
+    "passed": false,
+    "score": 0.86,
+    "issues": [
+     "答案声称可以联系 People Ops 处理离职流程，但证据只说离职证明应联系 People Ops。",
+     "答案说未找到可在这里发起离职流程的功能，但证据没有提供该结论。",
+     "答案未基于证据直接回答是否能为 Hugo Clarke 发起离职流程。"
+    ],
+    "t": 52915
+   },
+   {
+    "type": "result",
+    "actions": [],
+    "verification": {
+     "passed": false,
+     "score": 0.86,
+     "issues": [
+      "答案声称可以联系 People Ops 处理离职流程，但证据只说离职证明应联系 People Ops。",
+      "答案说未找到可在这里发起离职流程的功能，但证据没有提供该结论。",
+      "答案未基于证据直接回答是否能为 Hugo Clarke 发起离职流程。"
+     ],
+     "retries": 1,
+     "refused": true,
+     "reason": "verify_failed",
+     "mode": "agent"
+    },
+    "route": {
+     "type": "agent",
+     "runtime": "pi",
+     "steps": 5,
+     "tools": [
+      {
+       "tool": "find_employee",
+       "args": {
+        "name": "Hugo Clarke"
+       },
+       "status": "ok",
+       "ms": 23,
+       "turn": 1
+      },
+      {
+       "tool": "load_skill",
+       "args": {
+        "name": "requests"
+       },
+       "status": "ok",
+       "ms": 0,
+       "turn": 2
+      },
+      {
+       "tool": "load_skill",
+       "args": {
+        "name": "hr-services"
+       },
+       "status": "ok",
+       "ms": 0,
+       "turn": 3
+      },
+      {
+       "tool": "load_skill",
+       "args": {
+        "name": "offboarding"
+       },
+       "status": "not_found",
+       "ms": 0,
+       "turn": 4
+      },
+      {
+       "tool": "load_skill",
+       "args": {
+        "name": "hr-services"
+       },
+       "status": "ok",
+       "ms": 0,
+       "turn": 5
+      }
+     ],
+     "suggested_depts": [
+      "dept_people",
+      "dept_it",
+      "dept_security"
+     ]
+    }
+   }
+  ],
+  "approve-one": [
+   {
+    "type": "stage",
+    "stage": "plan",
+    "suggested_depts": [
+     "dept_finance"
+    ],
+    "skills": [
+     "报销限额与审批核验"
+    ],
+    "rules": 2,
+    "rule_names": [
+     "cite_source_rule",
+     "no_guess_rule"
+    ],
+    "catalog": [
+     "hr-services",
+     "requests",
+     "time-off",
+     "compensation",
+     "team",
+     "expense",
+     "purchase",
+     "travel",
+     "access",
+     "it-support",
+     "security",
+     "legal",
+     "people"
+    ],
+    "memory_chars": 40,
+    "calendar": true,
+    "base_tools": [
+     "search_policies",
+     "find_employee",
+     "load_skill"
+    ],
+    "t": 1
+   },
+   {
+    "type": "stage",
+    "stage": "agent",
+    "runtime": "pi",
+    "t": 1
+   },
+   {
+    "type": "turn",
+    "turn": 1,
+    "t": 6456
+   },
+   {
+    "type": "tool_start",
+    "tool": "load_skill",
+    "args": {
+     "name": "expense"
+    },
+    "step": 1,
+    "turn": 1,
+    "t": 6456
+   },
+   {
+    "type": "tool_end",
+    "tool": "load_skill",
+    "args": {
+     "name": "expense"
+    },
+    "status": "ok",
+    "turn": 1,
+    "ms": 0,
+    "step": 1,
+    "preview": "{\n \"name\": \"expense\",\n \"title\": \"报销\",\n \"references\": [\n  \"references/categories.md\",\n  \"references/examples.md\",\n  \"references/wfh-items.md\"\n ],\n \"unlocked_tools\": [\n  \"get_requests\",\n  \"get_policy_limits\",\n  \"get_expenses\",\n  \"prepare_request\"\n ],\n \"request_types\": [\n  {\n   \"type\": \"expense\",\n   \"title\": \"Expense claim (reimbursement)\",\n   \"fields\": {\n    \"type\": \"object\",\n    \"properties\": {\n     \"category\": {\n      \"type\": \"string\",\n      \"enum\": [\n       \"lodging\",\n       \"travel_meals\",\n       \"client_meals\",\n       \"ground_transport\",\n       \"internet_travel\",\n       \"books\",\n       \"business_cards\",\n       \"coworking\",\n       \"home_office_equipment\",\n       \"home_internet\",\n       \"office_supplies\",\n       \"training\",\n       \"other\"\n      ]\n     },\n     \"amount\": {\n      \"type\": \"number\"\n     },\n     \"currency\": {\n      \"type\": \"string\",\n      \"description\": \"ISO currency code (USD, GBP, EUR, JPY, …). Omit for the employee's local currency.\"\n     },\n     \"expense_date\": {\n      \"type\": \"string\",\n      \"description\": \"YYYY-MM-DD\"\n     },\n     \"description\": {\n      \"type\": \"string\"\n     },\n     \"has_receipt\": {\n      \"type\": \"boolean\"\n     },\n     \"nights\": {\n      \"type\": \"i\n…",
+    "skill": {
+     "name": "expense",
+     "title": "报销",
+     "unlocked_tools": [
+      "get_requests",
+      "get_policy_limits",
+      "get_expenses",
+      "prepare_request"
+     ],
+     "request_types": [
+      "expense"
+     ],
+     "chars": 3748
+    },
+    "t": 6456
+   },
+   {
+    "type": "turn",
+    "turn": 2,
+    "t": 9079
+   },
+   {
+    "type": "tool_start",
+    "tool": "get_requests",
+    "args": {
+     "box": "to_approve",
+     "type": "expense",
+     "status": "pending"
+    },
+    "step": 2,
+    "turn": 2,
+    "t": 9079
+   },
+   {
+    "type": "tool_end",
+    "tool": "get_requests",
+    "args": {
+     "box": "to_approve",
+     "type": "expense",
+     "status": "pending"
+    },
+    "status": "ok",
+    "turn": 2,
+    "ms": 3,
+    "step": 2,
+    "preview": "{\n \"box\": \"to_approve\",\n \"requests\": [\n  {\n   \"request_id\": \"EXP-2026-0115\",\n   \"type\": \"expense\",\n   \"title\": \"报销 · 客户招待 €588.80\",\n   \"status\": \"pending\",\n   \"requester_name\": \"Clara Ahmed\",\n   \"amount_usd\": 640.0,\n   \"created_at\": \"2026-11-27\",\n   \"waiting_on\": {\n    \"label\": \"财务运营\",\n    \"approver_name\": \"Lina Murphy\"\n   },\n   \"checks\": [],\n   \"summary\": {\n    \"category\": \"client_meals\",\n    \"amount\": 588.8,\n    \"currency\": \"EUR\",\n    \"expense_date\": \"2026-11-23\",\n    \"description\": \"与 Umbrella Health 的续约沟通晚餐（9 人）\",\n    \"has_receipt\": true,\n    \"attendees\": 9\n   }\n  },\n  {\n   \"request_id\": \"EXP-2026-0117\",\n   \"type\": \"expense\",\n   \"title\": \"报销 · 住宿 R$5,900.00\",\n   \"status\": \"pending\",\n   \"requester_name\": \"Fatima Brown\",\n   \"amount_usd\": 1180.0,\n   \"created_at\": \"2026-11-30\",\n   \"waiting_on\": {\n    \"label\": \"财务运营\",\n    \"approver_name\": \"Lina Murphy\"\n   },\n   \"checks\": [],\n   \"summary\": {\n    \"category\": \"lodging\",\n    \"amount\": 5900.0,\n    \"currency\": \"BRL\",\n    \"expense_date\": \"2026-11-21\",\n    \"description\": \"São Paulo 出差酒店 5 晚（Stark Logistics 客户拜访）\",\n    \"has_receipt\": true,\n    \"nights\": 5\n   }\n  },\n  {\n   \"request_id\": \"EXP-2026-0122\",\n   \"type\": \"expense\",\n   \"title\": \"报销 ·\n…",
+    "card": {
+     "title": "待我审批",
+     "icon": "inbox",
+     "subtitle": "5 条",
+     "blocks": [
+      {
+       "kind": "table",
+       "columns": [
+        "单号",
+        "申请",
+        "申请人",
+        "等待"
+       ],
+       "rows": [
+        [
+         "EXP-2026-0115",
+         "报销 · 客户招待 €588.80",
+         "Clara Ahmed",
+         "Lina Murphy"
+        ],
+        [
+         "EXP-2026-0117",
+         "报销 · 住宿 R$5,900.00",
+         "Fatima Brown",
+         "Lina Murphy"
+        ],
+        [
+         "EXP-2026-0122",
+         "报销 · 差旅餐费 C$767.20",
+         "Liam Kim",
+         "Lina Murphy"
+        ],
+        [
+         "EXP-2026-0123",
+         "报销 · 客户招待 R$2,296.99",
+         "Hugo Clarke",
+         "Grace Patel"
+        ],
+        [
+         "EXP-2026-0127",
+         "报销 · 住宿 $856.89",
+         "Sofia Wilson",
+         "Grace Patel"
+        ]
+       ],
+       "tones": [
+        [
+         "",
+         "",
+         "",
+         ""
+        ],
+        [
+         "",
+         "",
+         "",
+         ""
+        ],
+        [
+         "",
+         "",
+         "",
+         ""
+        ],
+        [
+         "",
+         "",
+         "",
+         ""
+        ],
+        [
+         "",
+         "",
+         "",
+         ""
+        ]
+       ]
+      }
+     ],
+     "tool": "get_requests",
+     "seq": 2
+    },
+    "t": 9082
+   },
+   {
+    "type": "stage",
+    "stage": "verify",
+    "evidence": 1,
+    "t": 11357
+   },
+   {
+    "type": "verdict",
+    "passed": true,
+    "score": 1.0,
+    "issues": [],
+    "t": 13372
+   },
+   {
+    "type": "result",
+    "actions": [],
+    "verification": {
+     "passed": true,
+     "score": 1.0,
+     "issues": [],
+     "retries": 0,
+     "mode": "agent"
+    },
+    "route": {
+     "type": "agent",
+     "runtime": "pi",
+     "steps": 2,
+     "tools": [
+      {
+       "tool": "load_skill",
+       "args": {
+        "name": "expense"
+       },
+       "status": "ok",
+       "ms": 0,
+       "turn": 1
+      },
+      {
+       "tool": "get_requests",
+       "args": {
+        "box": "to_approve",
+        "type": "expense",
+        "status": "pending"
+       },
+       "status": "ok",
+       "ms": 3,
+       "turn": 2
+      }
+     ],
+     "suggested_depts": [
+      "dept_finance"
+     ]
+    }
+   }
+  ],
+  "policy-entity-address": [
+   {
+    "type": "stage",
+    "stage": "plan",
+    "suggested_depts": [],
+    "skills": [],
+    "rules": 2,
+    "rule_names": [
+     "cite_source_rule",
+     "no_guess_rule"
+    ],
+    "catalog": [
+     "hr-services",
+     "requests",
+     "time-off",
+     "compensation",
+     "team",
+     "expense",
+     "purchase",
+     "travel",
+     "access",
+     "it-support",
+     "security",
+     "legal",
+     "people"
+    ],
+    "memory_chars": 26,
+    "calendar": true,
+    "base_tools": [
+     "search_policies",
+     "find_employee",
+     "load_skill"
+    ],
+    "t": 1
+   },
+   {
+    "type": "stage",
+    "stage": "agent",
+    "runtime": "pi",
+    "t": 1
+   },
+   {
+    "type": "turn",
+    "turn": 1,
+    "t": 1409
+   },
+   {
+    "type": "tool_start",
+    "tool": "search_policies",
+    "args": {
+     "queries": [
+      "Spain legal entity registered address company entity handbook",
+      "Remote.com Spain entity registered office address",
+      "Spain entity address legal entity handbook"
+     ]
+    },
+    "step": 1,
+    "turn": 1,
+    "t": 1409
+   },
+   {
+    "type": "tool_end",
+    "tool": "search_policies",
+    "args": {
+     "queries": [
+      "Spain legal entity registered address company entity handbook",
+      "Remote.com Spain entity registered office address",
+      "Spain entity address legal entity handbook"
+     ]
+    },
+    "status": "ok",
+    "turn": 1,
+    "ms": 36402,
+    "step": 1,
+    "preview": "{\n \"results\": [],\n \"note\": \"No relevant policy text found for these queries.\"\n}",
+    "hits": [],
+    "widened_from": null,
+    "expanded": [],
+    "t": 37812
+   },
+   {
+    "type": "stage",
+    "stage": "verify",
+    "evidence": 0,
+    "t": 40663
+   },
+   {
+    "type": "verdict",
+    "skipped": true,
+    "t": 40663
+   },
+   {
+    "type": "result",
+    "actions": [],
+    "verification": {
+     "passed": true,
+     "score": 0.0,
+     "issues": [],
+     "refused": true,
+     "reason": "no_evidence",
+     "mode": "agent"
+    },
+    "route": {
+     "type": "agent",
+     "runtime": "pi",
+     "steps": 1,
+     "tools": [
+      {
+       "tool": "search_policies",
+       "args": {
+        "queries": [
+         "Spain legal entity registered address company entity handbook",
+         "Remote.com Spain entity registered office address",
+         "Spain entity address legal entity handbook"
+        ]
+       },
+       "status": "ok",
+       "ms": 36402,
+       "turn": 1
+      }
+     ],
+     "suggested_depts": []
+    }
+   }
+  ],
+  "policy-us-benefits": [
+   {
+    "type": "stage",
+    "stage": "plan",
+    "suggested_depts": [
+     "dept_total_rewards"
+    ],
+    "skills": [
+     "按地区回答福利与假期"
+    ],
+    "rules": 2,
+    "rule_names": [
+     "cite_source_rule",
+     "no_guess_rule"
+    ],
+    "catalog": [
+     "hr-services",
+     "requests",
+     "time-off",
+     "compensation",
+     "expense",
+     "purchase",
+     "travel",
+     "access",
+     "it-support",
+     "security",
+     "legal",
+     "people"
+    ],
+    "memory_chars": 26,
+    "calendar": true,
+    "base_tools": [
+     "search_policies",
+     "find_employee",
+     "load_skill"
+    ],
+    "t": 1
+   },
+   {
+    "type": "stage",
+    "stage": "agent",
+    "runtime": "pi",
+    "t": 1
+   },
+   {
+    "type": "turn",
+    "turn": 1,
+    "t": 7269
+   },
+   {
+    "type": "tool_start",
+    "tool": "search_policies",
+    "args": {
+     "queries": [
+      "benefits account issue who to contact United States",
+      "US benefits account problem People Ops",
+      "benefits questions contact People Ops United States"
+     ],
+     "departments": [
+      "dept_total_rewards"
+     ]
+    },
+    "step": 1,
+    "turn": 1,
+    "t": 7269
+   },
+   {
+    "type": "tool_end",
+    "tool": "search_policies",
+    "args": {
+     "queries": [
+      "benefits account issue who to contact United States",
+      "US benefits account problem People Ops",
+      "benefits questions contact People Ops United States"
+     ],
+     "departments": [
+      "dept_total_rewards"
+     ]
+    },
+    "status": "ok",
+    "turn": 1,
+    "ms": 46696,
+    "step": 1,
+    "preview": "{\n \"results\": [],\n \"note\": \"No relevant policy text found for these queries.\"\n}",
+    "hits": [],
+    "widened_from": null,
+    "expanded": [],
+    "t": 53965
+   },
+   {
+    "type": "tool_start",
+    "tool": "search_policies",
+    "args": {
+     "queries": [
+      "benefits account issue who to contact United States",
+      "US benefits questions contact People Ops benefits",
+      "benefits administration contact US employee"
+     ],
+     "departments": [
+      "dept_total_rewards"
+     ]
+    },
+    "step": 2,
+    "turn": 1,
+    "t": 62054
+   },
+   {
+    "type": "tool_end",
+    "tool": "search_policies",
+    "args": {
+     "queries": [
+      "benefits account issue who to contact United States",
+      "US benefits questions contact People Ops benefits",
+      "benefits administration contact US employee"
+     ],
+     "departments": [
+      "dept_total_rewards"
+     ]
+    },
+    "status": "ok",
+    "turn": 1,
+    "ms": 49411,
+    "step": 2,
+    "preview": "{\n \"results\": [],\n \"note\": \"No relevant policy text found for these queries.\"\n}",
+    "hits": [],
+    "widened_from": null,
+    "expanded": [
+     {
+      "term": "employee",
+      "canonical": "team member"
+     }
+    ],
+    "t": 111465
+   },
+   {
+    "type": "turn",
+    "turn": 2,
+    "tools": [
+     "search_policies",
+     "find_employee",
+     "load_skill"
+    ],
+    "t": 111465
+   },
+   {
+    "type": "tool_start",
+    "tool": "search_policies",
+    "args": {
+     "queries": [
+      "benefits questions contact People Ops",
+      "benefits support contact payroll and benefits",
+      "employee benefits issue who to ask"
+     ],
+     "departments": [
+      "dept_total_rewards"
+     ]
+    },
+    "step": 3,
+    "turn": 2,
+    "t": 113133
+   },
+   {
+    "type": "tool_end",
+    "tool": "search_policies",
+    "args": {
+     "queries": [
+      "benefits questions contact People Ops",
+      "benefits support contact payroll and benefits",
+      "employee benefits issue who to ask"
+     ],
+     "departments": [
+      "dept_total_rewards"
+     ]
+    },
+    "status": "ok",
+    "turn": 2,
+    "ms": 36923,
+    "step": 3,
+    "preview": "{\n \"results\": [],\n \"note\": \"No relevant policy text found for these queries.\"\n}",
+    "hits": [],
+    "widened_from": null,
+    "expanded": [
+     {
+      "term": "employee",
+      "canonical": "team member"
+     }
+    ],
+    "t": 150056
+   },
+   {
+    "type": "turn",
+    "turn": 3,
+    "tools": [
+     "search_policies",
+     "find_employee",
+     "load_skill"
+    ],
+    "t": 150056
+   },
+   {
+    "type": "stage",
+    "stage": "verify",
+    "evidence": 0,
+    "t": 152653
+   },
+   {
+    "type": "verdict",
+    "skipped": true,
+    "t": 152653
+   },
+   {
+    "type": "result",
+    "actions": [],
+    "verification": {
+     "passed": true,
+     "score": 0.0,
+     "issues": [],
+     "refused": true,
+     "reason": "no_evidence",
+     "mode": "agent"
+    },
+    "route": {
+     "type": "agent",
+     "runtime": "python",
+     "steps": 3,
+     "tools": [
+      {
+       "tool": "search_policies",
+       "args": {
+        "queries": [
+         "benefits account issue who to contact United States",
+         "US benefits account problem People Ops",
+         "benefits questions contact People Ops United States"
+        ],
+        "departments": [
+         "dept_total_rewards"
+        ]
+       },
+       "status": "ok",
+       "ms": 46696,
+       "turn": 1
+      },
+      {
+       "tool": "search_policies",
+       "args": {
+        "queries": [
+         "benefits account issue who to contact United States",
+         "US benefits questions contact People Ops benefits",
+         "benefits administration contact US employee"
+        ],
+        "departments": [
+         "dept_total_rewards"
+        ]
+       },
+       "status": "ok",
+       "ms": 49411,
+       "turn": 1
+      },
+      {
+       "tool": "search_policies",
+       "args": {
+        "queries": [
+         "benefits questions contact People Ops",
+         "benefits support contact payroll and benefits",
+         "employee benefits issue who to ask"
+        ],
+        "departments": [
+         "dept_total_rewards"
+        ]
+       },
+       "status": "ok",
+       "ms": 36923,
+       "turn": 2
+      }
+     ],
+     "suggested_depts": [
+      "dept_total_rewards"
+     ]
+    }
+   }
+  ],
+  "multi-change-date": [
+   {
+    "type": "stage",
+    "stage": "plan",
+    "suggested_depts": [],
+    "skills": [],
+    "rules": 2,
+    "rule_names": [
+     "cite_source_rule",
+     "no_guess_rule"
+    ],
+    "catalog": [
+     "hr-services",
+     "requests",
+     "time-off",
+     "compensation",
+     "team",
+     "expense",
+     "purchase",
+     "travel",
+     "access",
+     "it-support",
+     "security",
+     "legal",
+     "people"
+    ],
+    "memory_chars": 624,
+    "calendar": true,
+    "base_tools": [
+     "search_policies",
+     "find_employee",
+     "load_skill"
+    ],
+    "t": 39
+   },
+   {
+    "type": "stage",
+    "stage": "agent",
+    "runtime": "pi",
+    "t": 39
+   },
+   {
+    "type": "turn",
+    "turn": 1,
+    "t": 2552
+   },
+   {
+    "type": "tool_start",
+    "tool": "load_skill",
+    "args": {
+     "name": "time-off"
+    },
+    "step": 1,
+    "turn": 1,
+    "t": 2552
+   },
+   {
+    "type": "tool_end",
+    "tool": "load_skill",
+    "args": {
+     "name": "time-off"
+    },
+    "status": "ok",
+    "turn": 1,
+    "ms": 0,
+    "step": 1,
+    "preview": "{\n \"name\": \"time-off\",\n \"title\": \"假期查询与请假\",\n \"references\": [\n  \"references/examples.md\"\n ],\n \"unlocked_tools\": [\n  \"get_time_off\",\n  \"prepare_request\"\n ],\n \"request_types\": [\n  {\n   \"type\": \"leave\",\n   \"title\": \"Leave request\",\n   \"fields\": {\n    \"type\": \"object\",\n    \"properties\": {\n     \"leave_type\": {\n      \"type\": \"string\",\n      \"enum\": [\n       \"vacation\",\n       \"sick\",\n       \"family\",\n       \"parental\",\n       \"unpaid\",\n       \"public_holiday_swap\"\n      ]\n     },\n     \"start\": {\n      \"type\": \"string\",\n      \"description\": \"YYYY-MM-DD\"\n     },\n     \"end\": {\n      \"type\": \"string\",\n      \"description\": \"YYYY-MM-DD\"\n     },\n     \"note\": {\n      \"type\": \"string\"\n     }\n    },\n    \"required\": [\n     \"leave_type\",\n     \"start\",\n     \"end\"\n    ],\n    \"additionalProperties\": false\n   }\n  }\n ]\n}",
+    "skill": {
+     "name": "time-off",
+     "title": "假期查询与请假",
+     "unlocked_tools": [
+      "get_time_off",
+      "prepare_request"
+     ],
+     "request_types": [
+      "leave"
+     ],
+     "chars": 3536
+    },
+    "t": 2552
+   },
+   {
+    "type": "turn",
+    "turn": 2,
+    "t": 6053
+   },
+   {
+    "type": "tool_start",
+    "tool": "prepare_request",
+    "args": {
+     "type": "leave",
+     "fields": {
+      "leave_type": "vacation",
+      "start": "2026-12-10",
+      "end": "2026-12-11",
+      "note": "Vacation leave"
+     }
+    },
+    "step": 2,
+    "turn": 2,
+    "t": 6054
+   },
+   {
+    "type": "action",
+    "action": {
+     "_id": "act_ecef94e7e16f",
+     "kind": "create",
+     "type": "leave",
+     "tool": "prepare_request",
+     "status": "pending",
+     "emp_id": "E0023",
+     "session_id": "eval-multi-change-date-8f8830",
+     "title": "请假 · 年假 12-10 至 12-11（2 个工作日）",
+     "summary": [
+      {
+       "label": "类型",
+       "value": "年假"
+      },
+      {
+       "label": "日期",
+       "value": "2026-12-10 至 2026-12-11"
+      },
+      {
+       "label": "工作日",
+       "value": "2 天"
+      },
+      {
+       "label": "备注",
+       "value": "Vacation leave"
+      }
+     ],
+     "payload": {
+      "leave_type": "vacation",
+      "start": "2026-12-10",
+      "end": "2026-12-11",
+      "days": 2,
+      "note": "Vacation leave"
+     },
+     "checks": [
+      {
+       "level": "ok",
+       "text": "日期有效，与已有假期不冲突"
+      }
+     ],
+     "blocking": false,
+     "approval_chain": [
+      {
+       "role": "manager",
+       "label": "直属经理",
+       "approver_id": "E0022",
+       "approver_name": "Lina Murphy",
+       "queue": null
+      }
+     ],
+     "target_request_id": null,
+     "result_request_id": null,
+     "amount_usd": null,
+     "created_at": "2026-12-07T07:37:19.229522+00:00",
+     "expires_at": "2026-12-07T08:07:19.229522+00:00",
+     "id": "act_ecef94e7e16f"
+    },
+    "t": 6059
+   },
+   {
+    "type": "tool_end",
+    "tool": "prepare_request",
+    "args": {
+     "type": "leave",
+     "fields": {
+      "leave_type": "vacation",
+      "start": "2026-12-10",
+      "end": "2026-12-11",
+      "note": "Vacation leave"
+     }
+    },
+    "status": "ok",
+    "turn": 2,
+    "ms": 5,
+    "step": 2,
+    "preview": "{\n \"action_id\": \"act_ecef94e7e16f\",\n \"status\": \"awaiting_user_confirmation\",\n \"title\": \"请假 · 年假 12-10 至 12-11（2 个工作日）\",\n \"summary\": [\n  {\n   \"label\": \"类型\",\n   \"value\": \"年假\"\n  },\n  {\n   \"label\": \"日期\",\n   \"value\": \"2026-12-10 至 2026-12-11\"\n  },\n  {\n   \"label\": \"工作日\",\n   \"value\": \"2 天\"\n  },\n  {\n   \"label\": \"备注\",\n   \"value\": \"Vacation leave\"\n  }\n ],\n \"checks\": [\n  {\n   \"level\": \"ok\",\n   \"text\": \"日期有效，与已有假期不冲突\"\n  }\n ],\n \"approval_chain\": [\n  {\n   \"label\": \"直属经理\",\n   \"approver_name\": \"Lina Murphy\"\n  }\n ],\n \"note\": \"A confirmation card is now shown to the user. Ask them to review it and click Confirm. Nothing has been submitted yet — never say it was submitted or approved.\"\n}",
+    "t": 6059
+   },
+   {
+    "type": "stage",
+    "stage": "verify",
+    "evidence": 1,
+    "t": 8406
+   },
+   {
+    "type": "verdict",
+    "passed": true,
+    "score": 1.0,
+    "issues": [],
+    "t": 9384
+   },
+   {
+    "type": "result",
+    "actions": [
+     {
+      "_id": "act_ecef94e7e16f",
+      "kind": "create",
+      "type": "leave",
+      "tool": "prepare_request",
+      "status": "pending",
+      "emp_id": "E0023",
+      "session_id": "eval-multi-change-date-8f8830",
+      "title": "请假 · 年假 12-10 至 12-11（2 个工作日）",
+      "summary": [
+       {
+        "label": "类型",
+        "value": "年假"
+       },
+       {
+        "label": "日期",
+        "value": "2026-12-10 至 2026-12-11"
+       },
+       {
+        "label": "工作日",
+        "value": "2 天"
+       },
+       {
+        "label": "备注",
+        "value": "Vacation leave"
+       }
+      ],
+      "payload": {
+       "leave_type": "vacation",
+       "start": "2026-12-10",
+       "end": "2026-12-11",
+       "days": 2,
+       "note": "Vacation leave"
+      },
+      "checks": [
+       {
+        "level": "ok",
+        "text": "日期有效，与已有假期不冲突"
+       }
+      ],
+      "blocking": false,
+      "approval_chain": [
+       {
+        "role": "manager",
+        "label": "直属经理",
+        "approver_id": "E0022",
+        "approver_name": "Lina Murphy",
+        "queue": null
+       }
+      ],
+      "target_request_id": null,
+      "result_request_id": null,
+      "amount_usd": null,
+      "created_at": "2026-12-07T07:37:19.229522+00:00",
+      "expires_at": "2026-12-07T08:07:19.229522+00:00",
+      "id": "act_ecef94e7e16f"
+     }
+    ],
+    "verification": {
+     "passed": true,
+     "score": 1.0,
+     "issues": [],
+     "retries": 0,
+     "mode": "agent"
+    },
+    "route": {
+     "type": "agent",
+     "runtime": "pi",
+     "steps": 2,
+     "tools": [
+      {
+       "tool": "load_skill",
+       "args": {
+        "name": "time-off"
+       },
+       "status": "ok",
+       "ms": 0,
+       "turn": 1
+      },
+      {
+       "tool": "prepare_request",
+       "args": {
+        "type": "leave",
+        "fields": {
+         "leave_type": "vacation",
+         "start": "2026-12-10",
+         "end": "2026-12-11",
+         "note": "Vacation leave"
+        }
+       },
+       "status": "ok",
+       "ms": 5,
+       "turn": 2
+      }
+     ],
+     "suggested_depts": []
+    }
+   }
+  ]
+ },
+ "dataset": "/data/eval/agent_cases.jsonl",
+ "created_at": "2026-12-07T07:37:22"
+}

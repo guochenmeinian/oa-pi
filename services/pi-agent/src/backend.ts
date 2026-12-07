@@ -17,11 +17,12 @@ export async function callTool(
   name: string,
   args: Record<string, unknown>,
   signal?: AbortSignal,
+  turn = 0,
 ): Promise<unknown> {
   const resp = await fetch(`${config.backendUrl}/api/v1/internal/tools/${encodeURIComponent(name)}`, {
     method: "POST",
     headers: { "Content-Type": "application/json", "X-Internal-Token": config.internalApiToken },
-    body: JSON.stringify({ run_id: runId, arguments: args }),
+    body: JSON.stringify({ run_id: runId, arguments: args, turn }),
     signal,
   });
   const body = (await resp.json().catch(() => ({}))) as ApiResponse;

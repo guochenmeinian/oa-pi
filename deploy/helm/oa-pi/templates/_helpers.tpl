@@ -17,17 +17,19 @@ app.kubernetes.io/version: {{ .Chart.AppVersion }}
   value: {{ .Values.model.embeddingProvider | quote }}
 - name: EMBEDDING_MODEL
   value: {{ .Values.model.embeddingModel | quote }}
-- name: DEEPSEEK_MODEL
-  value: {{ .Values.model.deepseekModel | quote }}
-- name: DEEPSEEK_BASE_URL
-  value: {{ .Values.model.deepseekBaseUrl | quote }}
+- name: LLM_PROVIDER
+  value: {{ .Values.model.llmProvider | quote }}
+- name: LLM_MODEL
+  value: {{ .Values.model.llmModel | quote }}
+- name: LLM_BASE_URL
+  value: {{ .Values.model.llmBaseUrl | quote }}
 - name: RELAY_BASE_URL
   value: {{ .Values.model.relayBaseUrl | quote }}
-- name: DEEPSEEK_API_KEY
+- name: LLM_API_KEY
   valueFrom:
     secretKeyRef:
       name: {{ include "oa-pi.fullname" . }}-secret
-      key: DEEPSEEK_API_KEY
+      key: LLM_API_KEY
 - name: RELAY_API_KEY
   valueFrom:
     secretKeyRef:

@@ -7,7 +7,7 @@ image:
 
 # 密钥（生产建议使用外部 Secret / SealedSecret，勿提交真实值）
 secrets:
-  deepseekApiKey: ""
+  llmApiKey: ""
   relayApiKey: ""
   authSecret: "change-me-strong-random-secret"
   internalApiToken: "change-me-strong-random-token"
@@ -47,8 +47,10 @@ uploads:
 
 # 模型 / 向量配置
 model:
-  deepseekModel: "deepseek-v4-flash"
-  deepseekBaseUrl: "https://api.deepseek.com"
+  # 对话模型：任意 OpenAI 兼容端点（LLM_BASE_URL 填到 /v1 为止）
+  llmProvider: "openai-compatible"
+  llmModel: ""
+  llmBaseUrl: ""
   relayBaseUrl: "https://yunwu.ai/v1"
   embeddingProvider: "relay"
   embeddingModel: "text-embedding-3-large"

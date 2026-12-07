@@ -1,38 +1,40 @@
-/* 设计系统：白底 + 品牌蓝，大字号无衬线，胶囊按钮，细分隔线（参考 Coinbase 的产品界面风格） */
+/* 设计系统：与首页同一套——暖白底、黑白为主、细分隔线；蓝色只用于引用（--cite） */
 :root {
-  --bg: #ffffff;
-  --surface: #f7f8fa;
-  --surface-2: #eef0f3;
+  --bg: #fafaf8;
+  --surface: #f5f5f3;
+  --surface-2: #ececea;
   --panel: #ffffff;
-  --panel-soft: #f7f8fa;
-  --ink: #0a0b0d;
-  --text: #0a0b0d;
-  --muted: #5b616e;
-  --muted-2: #8a919e;
-  --border: #e3e5e8;
-  --border-strong: #cfd3d9;
-  --primary: #0052ff;
-  --primary-dark: #003ecb;
-  --primary-hover: #0045d8;
-  --primary-soft: #eef3ff;
-  --accent: #0052ff;
-  --accent-soft: #eef3ff;
-  --success: #098551;
-  --success-soft: #e6f6ee;
-  --warning: #b25e09;
-  --warning-soft: #fdf3e6;
+  --panel-soft: #fcfcfb;
+  --ink: #222326;
+  --text: #222326;
+  --muted: #6c6d6f;
+  --muted-2: #a3a4a6;
+  --border: rgba(34, 35, 38, .08);
+  --border-strong: rgba(34, 35, 38, .14);
+  --primary: #222326;
+  --primary-dark: #000000;
+  --primary-hover: #000000;
+  --primary-soft: #f1f1ef;
+  --accent: #222326;
+  --accent-soft: #f1f1ef;
+  --cite: #0052ff;
+  --cite-soft: #ebf0ff;
+  --success: #11823b;
+  --success-soft: #e8f5ee;
+  --warning: #9a5b00;
+  --warning-soft: #fff4e0;
   --danger: #cf202f;
-  --danger-soft: #fdecee;
-  --info: #0052ff;
-  --info-soft: #eef3ff;
-  --shadow-sm: 0 1px 2px rgba(10, 11, 13, .04);
-  --shadow-md: 0 8px 28px rgba(10, 11, 13, .08);
-  --shadow-lg: 0 24px 64px rgba(10, 11, 13, .14);
-  --radius: 12px;
-  --radius-lg: 20px;
+  --danger-soft: #fdecec;
+  --info: #55565a;
+  --info-soft: #f1f1ef;
+  --shadow-sm: 0 1px 2px rgba(34, 35, 38, .04);
+  --shadow-md: 0 18px 40px -18px rgba(34, 35, 38, .2);
+  --shadow-lg: 0 24px 60px -12px rgba(34, 35, 38, .22);
+  --radius: 14px;
+  --radius-lg: 22px;
   --pill: 999px;
   --assistant-bg: transparent;
-  --user-bg: #f2f4f7;
+  --user-bg: #f1f1ef;
   --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Helvetica Neue", "PingFang SC",
     "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
   --mono: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
@@ -56,8 +58,8 @@ button:disabled { cursor: not-allowed; }
 a { color: var(--primary); text-decoration: none; }
 a:hover { text-decoration: underline; }
 code { font-family: var(--mono); }
-:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
-::selection { background: #cddcff; color: var(--ink); }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+::selection { background: #e2e2de; color: var(--ink); }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-thumb { background: #d5d9df; border-radius: 999px; border: 3px solid transparent; background-clip: content-box; }
 ::-webkit-scrollbar-track { background: transparent; }

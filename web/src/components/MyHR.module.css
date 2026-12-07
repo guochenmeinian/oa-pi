@@ -123,3 +123,5 @@
 .askRow { display: flex; }
 .askRow button { height: 38px; border: 1px solid var(--border-strong); background: #fff; border-radius: var(--pill); padding: 0 16px; display: inline-flex; align-items: center; gap: 7px; font-size: 13.5px; font-weight: 600; color: var(--ink); transition: all .15s; }
 .askRow button:hover { border-color: var(--primary); color: var(--primary); background: var(--primary-soft); }
+.tabs button b.countBadge { background: var(--primary); color: #fff; animation: pop .25s ease-out; }
+@keyframes pop { 0% { transform: scale(.6); } 60% { transform: scale(1.15); } 100% { transform: scale(1); } }

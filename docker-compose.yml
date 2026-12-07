@@ -1,126 +1,145 @@
-# OA 助手 · 全栈编排（MongoDB + Redis + Python 后端 + pi 智能体服务 + Next.js 前端）
-# 用法：docker compose up --build
+# OA 助手 · 全栈编排（MongoDB + Redis + Python 后端 + worker + pi 智能体服务 + Next.js 前端）
+#
+#   cp .env.example .env        # 填 LLM_* / RELAY_* / INTERNAL_API_TOKEN / AUTH_SECRET
+#   docker compose up -d --build
+#
+# 开发（源码挂载 + 热重载）：make dev，见 docker-compose.dev.yml
+# 轻量演示（memory 存储，不起 Mongo / Redis / worker）：
+#   docker compose -f docker-compose.yml -f docker-compose.memory.yml up -d --build
+#
+# 密钥只来自 env_file：根目录 .env（必需）+ backend/.env（可选，同名变量覆盖 .env）。
+# 下面 environment: 里的值是容器拓扑相关的固定值，优先级高于 env_file。
 name: oa-pi
+
+x-backend-env: &backend-env
+  STORAGE_MODE: mongo
+  VECTOR_BACKEND: mongo
+  MONGODB_URI: mongodb://${MONGO_INITDB_ROOT_USERNAME:-oa-pi}:${MONGO_INITDB_ROOT_PASSWORD:-oa-pi}@mongodb:27017/${MONGODB_DB:-oa_pi}?authSource=admin
+  MONGODB_DB: ${MONGODB_DB:-oa_pi}
+  REDIS_ADDR: redis://:${REDIS_PASSWORD:-oa-pi}@redis:6379
+  PI_AGENT_URL: http://pi-agent:8100
+  OA_DATA_DIR: /data
+  INDEX_CACHE_DIR: /data/index
+  UPLOAD_STORAGE_DIR: /data/uploads
+
+x-env-files: &env-files
+  - path: .env
+    required: true
+  - path: backend/.env
+    required: false
 
 services:
   mongodb:
     image: mongo:7.0
-    container_name: oa-pi-mongodb
     restart: unless-stopped
     environment:
       MONGO_INITDB_ROOT_USERNAME: ${MONGO_INITDB_ROOT_USERNAME:-oa-pi}
       MONGO_INITDB_ROOT_PASSWORD: ${MONGO_INITDB_ROOT_PASSWORD:-oa-pi}
-    ports:
-      - "27017:27017"
+    # 不对宿主机暴露端口；调试用 docker compose exec mongodb mongosh
     volumes:
       - mongodb_data:/data/db
     healthcheck:
-      test: ["CMD", "mongosh", "--quiet", "-u", "${MONGO_INITDB_ROOT_USERNAME:-oa-pi}", "-p", "${MONGO_INITDB_ROOT_PASSWORD:-oa-pi}", "--authenticationDatabase", "admin", "--eval", "db.runCommand('ping').ok"]
+      test: ["CMD-SHELL", "mongosh --quiet -u \"$$MONGO_INITDB_ROOT_USERNAME\" -p \"$$MONGO_INITDB_ROOT_PASSWORD\" --authenticationDatabase admin --eval \"db.runCommand('ping').ok\" | grep -q 1"]
       interval: 10s
       timeout: 5s
-      retries: 5
+      retries: 10
+      start_period: 20s
 
   redis:
     image: redis:7-alpine
-    container_name: oa-pi-redis
     restart: unless-stopped
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD:-oa-pi}
-    command: ["sh", "-c", "redis-server --requirepass \"$$REDIS_PASSWORD\""]
-    ports:
-      - "6379:6379"
+    command: ["sh", "-c", "exec redis-server --appendonly yes --requirepass \"$$REDIS_PASSWORD\""]
     volumes:
       - redis_data:/data
     healthcheck:
-      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" ping | grep -q PONG"]
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" --no-auth-warning ping | grep -q PONG"]
       interval: 10s
       timeout: 5s
-      retries: 5
+      retries: 10
 
   backend:
     build:
-      context: ./backend
-    container_name: oa-pi-backend
+      context: .
+      dockerfile: backend/Dockerfile
+    image: oa-pi-backend:latest
     restart: unless-stopped
-    env_file:
-      - .env
+    env_file: *env-files
     environment:
-      MONGODB_URI: mongodb://${MONGO_INITDB_ROOT_USERNAME:-oa-pi}:${MONGO_INITDB_ROOT_PASSWORD:-oa-pi}@mongodb:27017/${MONGODB_DB:-oa_pi}?authSource=admin
-      REDIS_ADDR: redis://:${REDIS_PASSWORD:-oa-pi}@redis:6379
-      PI_AGENT_URL: http://pi-agent:8100
-      PI_AGENT_ENABLED: "true"
-      VECTOR_BACKEND: mongo
+      <<: *backend-env
       HOST: 0.0.0.0
       PORT: 8000
-      UPLOAD_STORAGE_DIR: /data/uploads
+      PI_AGENT_ENABLED: ${PI_AGENT_ENABLED:-true}
+      # 启动时写入 data/org 员工 / 工资条，并在后台按 data/corpus/manifest.jsonl 入库（重复文档自动跳过，可重复执行）
+      DEMO_SEED: ${DEMO_SEED:-true}
+      DEMO_CORPUS_PER_DEPT: ${DEMO_CORPUS_PER_DEPT:-0}
+      DEMO_INGEST_CONCURRENCY: ${DEMO_INGEST_CONCURRENCY:-4}
     ports:
-      - "8000:8000"
+      - "${BACKEND_BIND:-127.0.0.1}:${BACKEND_HOST_PORT:-8000}:8000"
     depends_on:
       mongodb:
         condition: service_healthy
       redis:
         condition: service_healthy
     volumes:
-      - ./data:/app/oa-data
+      # data/org 已打进镜像，这里再挂载宿主机目录覆盖，改 / 增数据文件重启即可生效；data/corpus 只读挂载
+      - ./data/org:/data/org:ro
+      - ./data/corpus:/data/corpus:ro
+      - ./data/eval:/data/eval
+      # 入库缓存（向量 + LLM 元数据 SQLite），make index 预热
+      - ${INDEX_HOST_DIR:-./data/index}:/data/index
       - upload_data:/data/uploads
 
   worker:
-    build:
-      context: ./backend
-    container_name: oa-pi-worker
+    image: oa-pi-backend:latest
     restart: unless-stopped
     command: ["python", "-m", "scripts.async_worker"]
-    env_file:
-      - .env
+    env_file: *env-files
     environment:
-      MONGODB_URI: mongodb://${MONGO_INITDB_ROOT_USERNAME:-oa-pi}:${MONGO_INITDB_ROOT_PASSWORD:-oa-pi}@mongodb:27017/${MONGODB_DB:-oa_pi}?authSource=admin
-      REDIS_ADDR: redis://:${REDIS_PASSWORD:-oa-pi}@redis:6379
-      STORAGE_MODE: mongo
-      VECTOR_BACKEND: mongo
-      UPLOAD_STORAGE_DIR: /data/uploads
+      <<: *backend-env
+      # worker 不共享 SQLite 入库缓存（避免两个进程并发写同一 WAL 文件）
+      INDEX_CACHE_ENABLED: "false"
     depends_on:
+      backend:
+        condition: service_started
       mongodb:
         condition: service_healthy
       redis:
         condition: service_healthy
     volumes:
       - upload_data:/data/uploads
+    healthcheck:
+      disable: true
 
   pi-agent:
     build:
       context: ./services/pi-agent
-    container_name: oa-pi-agent
+    image: oa-pi-agent:latest
     restart: unless-stopped
-    env_file:
-      - .env
+    env_file: *env-files
     environment:
       PORT: 8100
       HOST: 0.0.0.0
       BACKEND_URL: http://backend:8000
-    ports:
-      - "8100:8100"
-    depends_on:
-      - backend
-    healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://localhost:8100/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
+    # 仅容器网络内可达（backend 调用）；不对宿主机暴露
 
   web:
     build:
       context: ./web
       args:
         BACKEND_URL: http://backend:8000
-    container_name: oa-pi-web
+    image: oa-pi-web:latest
     restart: unless-stopped
     environment:
-      BACKEND_URL: http://backend:8000
       PORT: 3000
     ports:
-      - "8080:3000"
+      - "${WEB_BIND:-0.0.0.0}:${WEB_HOST_PORT:-3000}:3000"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
+      pi-agent:
+        condition: service_started
 
 volumes:
   mongodb_data:
