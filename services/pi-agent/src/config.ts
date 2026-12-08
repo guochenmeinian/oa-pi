@@ -1,6 +1,6 @@
 /**
- * Configuration from environment variables (docker-compose / k8s inject them; locally use .env).
- * LLM_* (any OpenAI-compatible endpoint, e.g. Turing) takes precedence; DEEPSEEK_* is the fallback provider.
+ * Configuration from environment variables (compose injects the repo's .env).
+ * LLM_* (any OpenAI-compatible endpoint) takes precedence; DEEPSEEK_* is the fallback provider.
  */
 
 function str(name: string, fallback: string): string {
@@ -35,6 +35,6 @@ export function loadConfig(): Config {
     internalApiToken: str("INTERNAL_API_TOKEN", ""),
     llmProvider: generic ? str("LLM_PROVIDER", "openai-compatible") : "deepseek",
     llmBaseUrl: generic ? str("LLM_BASE_URL", "") : str("DEEPSEEK_BASE_URL", "https://api.deepseek.com"),
-    llmModel: generic ? str("LLM_MODEL", "") : str("DEEPSEEK_MODEL", "deepseek-chat"),
+    llmModel: generic ? str("LLM_MODEL", "") : str("DEEPSEEK_MODEL", "deepseek-v4-flash"),
   };
 }

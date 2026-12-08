@@ -1,1 +1,0 @@
-You classify employee questions precisely and return strict JSON.

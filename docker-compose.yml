@@ -1,27 +1,19 @@
-# OA 助手 · 全栈编排（MongoDB + Redis + Python 后端 + worker + pi 智能体服务 + Next.js 前端）
+# oa-gym-pi · 全栈编排：EnterpriseOps-Gym 7 个领域 MCP 服务 + Python 后端 + pi 智能体服务 + Next.js 前端
 #
-#   cp .env.example .env        # 填 LLM_* / RELAY_* / INTERNAL_API_TOKEN / AUTH_SECRET
+#   cp .env.example .env        # 填 LLM_*（或 DEEPSEEK_API_KEY）、INTERNAL_API_TOKEN
+#   make gym-data               # 首次：导入题目和种子库到 data/gym（见 backend/scripts/gym_import.py）
 #   docker compose up -d --build
 #
-# 开发（源码挂载 + 热重载）：make dev，见 docker-compose.dev.yml
-# 轻量演示（memory 存储，不起 Mongo / Redis / worker）：
-#   docker compose -f docker-compose.yml -f docker-compose.memory.yml up -d --build
-#
-# 密钥只来自 env_file：根目录 .env（必需）+ backend/.env（可选，同名变量覆盖 .env）。
-# 下面 environment: 里的值是容器拓扑相关的固定值，优先级高于 env_file。
-name: oa-pi
+# gym 镜像来自 EnterpriseOps-Gym README（个人 Docker Hub 账号发布，仅 linux/amd64；Apple 芯片上走模拟，较慢）。
+# 端口与题目里写的 localhost:<port> 一致，所以宿主机上的脚本（gym_preflight / gym_eval）可以直接连；
+# 容器里的后端通过 GYM_URL_<服务名> 改连服务名。
+name: oa-gym
 
-x-backend-env: &backend-env
-  STORAGE_MODE: mongo
-  VECTOR_BACKEND: mongo
-  MONGODB_URI: mongodb://${MONGO_INITDB_ROOT_USERNAME:-oa-pi}:${MONGO_INITDB_ROOT_PASSWORD:-oa-pi}@mongodb:27017/${MONGODB_DB:-oa_pi}?authSource=admin
-  MONGODB_DB: ${MONGODB_DB:-oa_pi}
-  REDIS_ADDR: redis://:${REDIS_PASSWORD:-oa-pi}@redis:6379
-  PI_AGENT_URL: http://pi-agent:8100
-  OA_DATA_DIR: /data
-  INDEX_CACHE_DIR: /data/index
-  UPLOAD_STORAGE_DIR: /data/uploads
+x-gym: &gym
+  restart: unless-stopped
+  platform: linux/amd64
 
+# 模型 key 等配置：根目录 .env 必需；backend/.env（可选）里的同名变量覆盖它，与本地直接跑后端时的读取顺序一致
 x-env-files: &env-files
   - path: .env
     required: true
@@ -29,119 +21,78 @@ x-env-files: &env-files
     required: false
 
 services:
-  mongodb:
-    image: mongo:7.0
-    restart: unless-stopped
-    environment:
-      MONGO_INITDB_ROOT_USERNAME: ${MONGO_INITDB_ROOT_USERNAME:-oa-pi}
-      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_INITDB_ROOT_PASSWORD:-oa-pi}
-    # 不对宿主机暴露端口；调试用 docker compose exec mongodb mongosh
-    volumes:
-      - mongodb_data:/data/db
-    healthcheck:
-      test: ["CMD-SHELL", "mongosh --quiet -u \"$$MONGO_INITDB_ROOT_USERNAME\" -p \"$$MONGO_INITDB_ROOT_PASSWORD\" --authenticationDatabase admin --eval \"db.runCommand('ping').ok\" | grep -q 1"]
-      interval: 10s
-      timeout: 5s
-      retries: 10
-      start_period: 20s
-
-  redis:
-    image: redis:7-alpine
-    restart: unless-stopped
-    environment:
-      REDIS_PASSWORD: ${REDIS_PASSWORD:-oa-pi}
-    command: ["sh", "-c", "exec redis-server --appendonly yes --requirepass \"$$REDIS_PASSWORD\""]
-    volumes:
-      - redis_data:/data
-    healthcheck:
-      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" --no-auth-warning ping | grep -q PONG"]
-      interval: 10s
-      timeout: 5s
-      retries: 10
+  gym-csm:
+    <<: *gym
+    image: shivakrishnareddyma225/enterpriseops-gym-mcp-csm:latest
+    ports: ["127.0.0.1:8001:8005"]
+  gym-teams:
+    <<: *gym
+    image: shivakrishnareddyma225/enterpriseops-gym-mcp-teams:latest
+    ports: ["127.0.0.1:8002:8005"]
+  gym-calendar:
+    <<: *gym
+    image: shivakrishnareddyma225/enterpriseops-gym-mcp-calendar:latest
+    ports: ["127.0.0.1:8003:8003"]   # calendar 镜像监听 8003
+  gym-email:
+    <<: *gym
+    image: shivakrishnareddyma225/enterpriseops-gym-mcp-email:latest
+    ports: ["127.0.0.1:8004:8005"]
+  gym-itsm:
+    <<: *gym
+    image: shivakrishnareddyma225/enterpriseops-gym-mcp-itsm:latest
+    ports: ["127.0.0.1:8006:8005"]
+  gym-hr:
+    <<: *gym
+    image: shivakrishnareddyma225/enterpriseops-gym-mcp-hr:latest
+    ports: ["127.0.0.1:8008:8005"]
+  gym-drive:
+    <<: *gym
+    image: shivakrishnareddyma225/enterpriseops-gym-mcp-drive:latest
+    ports: ["127.0.0.1:8009:8005"]
 
   backend:
     build:
       context: .
       dockerfile: backend/Dockerfile
-    image: oa-pi-backend:latest
+    image: oa-gym-backend:latest
     restart: unless-stopped
     env_file: *env-files
     environment:
-      <<: *backend-env
-      HOST: 0.0.0.0
-      PORT: 8000
-      PI_AGENT_ENABLED: ${PI_AGENT_ENABLED:-true}
-      # 启动时写入 data/org 员工 / 工资条，并在后台按 data/corpus/manifest.jsonl 入库（重复文档自动跳过，可重复执行）
-      DEMO_SEED: ${DEMO_SEED:-true}
-      DEMO_CORPUS_PER_DEPT: ${DEMO_CORPUS_PER_DEPT:-0}
-      DEMO_INGEST_CONCURRENCY: ${DEMO_INGEST_CONCURRENCY:-4}
+      PI_AGENT_URL: http://pi-agent:8100
+      OA_DATA_DIR: /data
+      GYM_URL_SN_CSM_SERVER: http://gym-csm:8005
+      GYM_URL_GYM_TEAMS_MCP: http://gym-teams:8005
+      GYM_URL_GYM_CALENDAR: http://gym-calendar:8003
+      GYM_URL_GYM_EMAIL_MCP: http://gym-email:8005
+      GYM_URL_GYM_ITSM_MCP: http://gym-itsm:8005
+      GYM_URL_SN_HR_INTERNAL: http://gym-hr:8005
+      GYM_URL_GYM_GOOGLE_DRIVE_MCP: http://gym-drive:8005
     ports:
-      - "${BACKEND_BIND:-127.0.0.1}:${BACKEND_HOST_PORT:-8000}:8000"
-    depends_on:
-      mongodb:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
+      - "127.0.0.1:${BACKEND_HOST_PORT:-8000}:8000"
     volumes:
-      # data/org 已打进镜像，这里再挂载宿主机目录覆盖，改 / 增数据文件重启即可生效；data/corpus 只读挂载
-      - ./data/org:/data/org:ro
-      - ./data/corpus:/data/corpus:ro
-      - ./data/eval:/data/eval
-      # 入库缓存（向量 + LLM 元数据 SQLite），make index 预热
-      - ${INDEX_HOST_DIR:-./data/index}:/data/index
-      - upload_data:/data/uploads
-
-  worker:
-    image: oa-pi-backend:latest
-    restart: unless-stopped
-    command: ["python", "-m", "scripts.async_worker"]
-    env_file: *env-files
-    environment:
-      <<: *backend-env
-      # worker 不共享 SQLite 入库缓存（避免两个进程并发写同一 WAL 文件）
-      INDEX_CACHE_ENABLED: "false"
-    depends_on:
-      backend:
-        condition: service_started
-      mongodb:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-    volumes:
-      - upload_data:/data/uploads
-    healthcheck:
-      disable: true
+      - ./data:/data          # data/gym（题目 + 种子库）只读使用，data/runs 写运行记录
+    depends_on: [gym-csm, gym-teams, gym-calendar, gym-email, gym-itsm, gym-hr, gym-drive]
 
   pi-agent:
     build:
       context: ./services/pi-agent
-    image: oa-pi-agent:latest
+    image: oa-gym-pi-agent:latest
     restart: unless-stopped
     env_file: *env-files
     environment:
       PORT: 8100
       HOST: 0.0.0.0
       BACKEND_URL: http://backend:8000
-    # 仅容器网络内可达（backend 调用）；不对宿主机暴露
 
   web:
     build:
       context: ./web
       args:
         BACKEND_URL: http://backend:8000
-    image: oa-pi-web:latest
+    image: oa-gym-web:latest
     restart: unless-stopped
     environment:
       PORT: 3000
     ports:
-      - "${WEB_BIND:-0.0.0.0}:${WEB_HOST_PORT:-3000}:3000"
-    depends_on:
-      backend:
-        condition: service_healthy
-      pi-agent:
-        condition: service_started
-
-volumes:
-  mongodb_data:
-  redis_data:
-  upload_data:
+      - "127.0.0.1:${WEB_HOST_PORT:-3000}:3000"
+    depends_on: [backend, pi-agent]

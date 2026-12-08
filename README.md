@@ -1,164 +1,263 @@
-# oa-pi · 基于 Pi 的企业员工助手
+# oa-gym-pi
 
-面向企业员工的 OA 助手，参照飞书系列[《如何基于 Pi 开发自己的 Agent 项目》](https://my.feishu.cn/wiki/REE6wlLe4iQoPKkzfGQcjY6znHb)搭建：制度问答（People、Total Rewards、Finance、Legal、Security、IT 等部门的员工手册，带引用）、个人与业务数据查询（工资条、休假、团队、报销、预算、设备、系统权限），以及在对话里发起、撤回和审批申请（请假、报销、出差、采购、权限、证明信等 16 类），按员工身份做文档 ACL 和数据权限控制。
-制度语料来自 GitLab Handbook，员工与业务数据为合成数据，见 [`data/README.md`](data/README.md)。
+一个工具调用 Agent 的 harness，环境用 [EnterpriseOps-Gym](https://github.com/ServiceNow/EnterpriseOps-Gym)（ServiceNow，arXiv 2603.13594）的 7 个企业系统沙盒（HR、ITSM、CSM、邮件、日历、网盘、Teams）。两种用法：
 
-## 业务层：Skills 与审批
+- **对话**：选一个环境，开一个专属的库，和 Agent 多轮对话。每一轮调了哪些工具、参数是什么、返回了什么，都显示在对话里。
+- **评测**：649 道题，用官方的 SQL 检查判分，可以和论文的分数直接比。
 
-- **Skills（渐进式披露）**：[`backend/app/skills/library/`](backend/app/skills/library/) 下 13 个 SKILL.md，按业务对象划分（假期、薪酬、人事服务、找人、报销、出差、采购、权限、IT 支持、安全、法务、申请与审批、团队）。系统提示里只列按员工能力过滤后的目录（名称 + 一句话）；模型调用 `load_skill` 读正文，同时解锁该 skill 声明的业务工具和可起草的申请类型；需要时用 `load_skill(name, reference=…)` 读参考资料。
-- **工具**：员工侧 14 个。基础 3 个（`search_policies`、`find_employee`、`load_skill`）始终可见，9 个只读业务工具和 2 个写操作工具要先加载对应 skill；权限在服务层检查（本人 / 直属经理 / People Ops / 财务 / 安全 / 系统负责人）。
-- **写操作两段式**：`prepare_request(type, fields)` / `decide_request` 只做校验并生成待确认单，界面上出现确认卡片（额度检查、阻断项、审批链），用户点「确认提交」后才生成申请单。审批按审批矩阵逐级流转（直属经理 → 部门负责人 / 财务 / 法务 / 安全 / 系统负责人），每步记审计历史；通过后自动落地（请假入假期表、权限生效、报销入账）。
-- **文档 ACL**：手册大部分全员可读，只有内部操作资料受限（安全运营、会计与 FP&A、People Analytics），经理类指南（人才评估、调薪沟通、绩效改进）按角色可见。
+这个仓库有三个分支，三条线：
 
-规则与数据结构见 [`docs/business-spec.md`](docs/business-spec.md)。
+| 分支 | 内容 |
+|---|---|
+| `main`（本分支） | **oa-gym-pi**：企业系统里的工具调用 Agent。环境和评测用 EnterpriseOps-Gym |
+| `rag` | **RAG**：企业文档检索问答。评测用 [EnterpriseRAG-Bench](https://github.com/onyx-dot-app/EnterpriseRAG-Bench)（Onyx，arXiv 2605.05253） |
+| `archive` | **原来的 oa-pi**：OA 员工助手（制度问答 + RAG + 记忆），已停止开发 |
 
-打通 **「文档入库 → 智能问答 → 自我进化」** 全链路：文档自动解析入库、多智能体协同精准问答（可溯源）、Loop Engineering 自我进化（自动沉淀 Skills/Hooks/Rules）、K8s 按部门弹性伸缩。
+`archive` 停掉的原因：它没有可信的评测，没有真实的 OA 接口和员工数据，评测题和工具对不上。现在两条线各用一个公开基准，基准自带沙盒或语料，判分是程序化的。
 
+## 基准是什么
 
-## 架构（前后端分离 + 模块分离）
+649 道题（oracle 模式），8 个领域：
 
-```
-┌────────────┐   REST    ┌──────────────────────────┐
-│ Next.js     │ ───────► │ Python Orchestrator/API  │
-└────────────┘           └────────────┬─────────────┘
-                                      │ 并行部门路由
-                         ┌────────────┼────────────┐
-                         ▼            ▼            ▼
-                    dept-agent   dept-agent   dept-agent
-                         └────────────┬────────────┘
-                                      ▼
-                        MongoDB + Redis Stream + Worker
-```
-
-| 服务 | 目录 | 职责 |
+| 领域 | 题数 | 服务 |
 |---|---|---|
-| 前端 | `web/` | React + Next.js 聊天界面 |
-| 后端 | `backend/` | FastAPI：文档解析/切片/向量化、BM25+向量混合检索、MongoDB/Redis 存储、对外 REST API |
-| Agent 执行引擎 | `services/pi-agent/` | 统一执行 Intent/Rewrite/Answer/Verify/Reflect 的模型推理、Agent loop 和受控工具调用 |
+| hr | 102 | sn-hr-internal |
+| itsm | 103 | gym-itsm-mcp |
+| csm | 103 | sn-csm-server |
+| email | 67 | gym-email-mcp |
+| drive | 64 | gym-google-drive-mcp |
+| calendar | 61 | gym-calendar |
+| teams | 61 | gym-teams-mcp |
+| hybrid | 88 | 以上若干个组合 |
 
-> Python 是唯一控制平面：负责固定 DAG、鉴权、事实、记忆、部门隔离、动态策略、灰度和回滚。
-> pi 是统一的概率性 Agent 执行引擎：负责 Agent loop、模型调用和受控 tool calling。pi 不直接决定数据权限或策略发布。
+每个领域服务是一个 Docker 容器，对外提供：
 
-## 目录结构
+- MCP 工具：JSON-RPC 接口 `/mcp`，请求头 `x-database-id` 指定库，用户身份也放在请求头里。
+- 建库接口：`/api/seed-database`。
+- 判分用的 SQL 接口：`/api/sql-runner`。
+
+**每道题都新建一个独立的库**，Agent 改的是这个库，跑完后用 SQL 查库来判分。
+
+下面是一道 HR 题的样子，节选自 `data/gym/tasks/oracle/hr.jsonl`：
+
+```jsonc
+{
+  "task_id": "task_20251212_194942_087_761f6b82_451ef3b7",
+  "system_prompt": "…12515 字的领域规则（HR 流程、字段约束、权限）…",
+  "user_prompt": "A high-severity HR compliance alert … Maria Garcia …\n1. Legal Case Initiation: Create a Critical Priority HR Case …\n4. Immediate Offboarding …\n5. Access Revocation: … remove her from the \"Field Support Team\" …",
+  "selected_tools": ["get_user_using_name", "create_new_hr_service", "create_new_hr_case", "create_hr_case_task",
+                     "create_checklist", "offboard_hr_profile", "update_user_details", "remove_group_membership", "…共 12 个"],
+  "gym_servers_config": [{"mcp_server_name": "sn-hr-internal", "mcp_server_url": "http://localhost:8008",
+                          "seed_database_file": "hr/dbs/db_1765529350682_48wb3wot7.sql",
+                          "context": {"x-access-token": "hr_token_sarah_chen_001"}}],
+  "verifiers": [   // 7 条，全部通过才算这道题通过
+    {"name": "Verify User Deactivation", "verifier_type": "database_state", "gym_name": "sn-hr-internal",
+     "validation_config": {"query": "SELECT count(*) FROM user WHERE email = 'maria.garcia@techcorp.com' AND active = 0;",
+                           "expected_value": 1, "comparison_type": "equals"}}
+  ]
+}
+```
+
+这道题上 gpt-5.4-mini 跑了 8 次工具调用：
+
+1. 建服务、建 case、建 task、加 checklist；
+2. 调 `offboard_hr_profile` 办离职；
+3. 查到 Maria 不在 Field Support Team 里。
+
+7 条检查过了 6 条。漏掉的是"把账号停用"，也就是 `user.active = 0`，所以整题判不通过。
+
+## 架构
 
 ```
-program/
-├── README.md                 # 本文件
-├── docker-compose.yml        # 全栈编排（MongoDB/Redis/backend/worker/pi-agent/web）
-├── docker-compose.dev.yml    # 开发覆盖：源码挂载 + 热重载（make dev）
-├── docker-compose.memory.yml # 轻量演示覆盖（make up-memory）
-├── .env.example              # 环境变量样例
-├── Makefile
-├── docs/                     # 架构 / API / 部署 / Loop 文档
-├── docs/change-audit.md      # 代码修改与说明文档覆盖审计
-├── backend/                  # Python 后端（见 backend/README.md）
-├── services/pi-agent/        # pi 智能体服务（见 services/pi-agent/README.md）
-├── web/                      # Next.js 前端（见 web/README.md）
-├── deploy/                   # K8s / Helm 部署（见 deploy/README.md）
-└── data/                     # 企业 OA 数据：GitLab Handbook 语料、合成组织数据、评测集（见 data/README.md）
+  web（Next.js）  对话 /：会话列表、多轮对话、每轮的工具轨迹     评测 /eval：题目、运行、检查结果
+        │ POST /api/v1/chats/{id}/messages（SSE）                    │ POST /api/v1/runs/stream（SSE）
+        ▼                                                            ▼
+  backend（FastAPI，只管环境）
+    Episode = 一个环境：建库 → MCP initialize / tools/list → 过滤工具 → 执行工具调用 → 判分 → 删库
+      对话：一个会话一个 Episode，库保留到重置或删除；pi 的上下文存在会话里，每轮传回
+      评测：一道题一个 Episode，一轮，跑完判分、删库、写 data/runs/<run_id>.json
+        │ POST /v1/agent/loop（规则、指令、工具、history）     ▲ POST /api/v1/internal/tools/{name}（run_id）
+        ▼                                                      │
+  pi-agent（TypeScript，pi-agent-core）：唯一的 Agent 循环 ── 模型决定调工具 ─┘
+                                                                → backend 按 run_id 找回 Episode → MCP tools/call
+  7 个 gym 容器（csm / teams / calendar / email / itsm / hr / drive）
 ```
 
-## 运行与开发（只用 Docker）
+**和官方 ReAct 基线保持一致**，这样分数可以和论文直接比：
 
-开发、测试、数据构建都在容器里跑，宿主机只需要 [Docker Desktop](https://www.docker.com/products/docker-desktop/) 和 make，
-不用装 Python / Node，大家的环境和部署时一致。
+- system 用题目自带的 `system_prompt`；
+- user 用 `user_prompt`；
+- 工具是 `selected_tools − restricted_tools`；
+- 最多 50 步；
+- 判分是严格比较，`1 != "1"`。
+
+**Agent 循环只有一套，在 pi 里**。backend 只管环境：建库、执行工具、判分、存记录。
+
+pi 本身不存状态，多轮对话这样实现：
+
+1. 每一轮结束，pi 把完整的消息上下文返回给 backend。
+2. backend 把它存在会话里。
+3. 下一轮把它作为 `history` 原样传回给 pi。
+
+pi 不可用或中途失败时，这一轮直接记失败。库可能已经被改过，所以不在同一个库上重跑。
+
+## 对话
+
+浏览器打开 http://localhost:3000 ，点"新对话"，先选领域和环境。
+
+**环境**是"某个领域的一个种子库 + 一个用户身份"，取自题目里出现过的配置，共 214 套。比如 hr 领域最常用的一套：
+
+- 种子库：`db_1765227945688_occ0a7ed3`
+- 身份：`USER_039`
+- 有 50 道题用它
+
+**开对话时**：
+
+- 新建一个专属的库；
+- Agent 拿到这个服务的全部工具（hr 有 89 个）；
+- 领域规则用这套环境下最常见的 system_prompt。
+
+库一直保留，直到你"重置环境"或删除对话。
+
+**也可以从评测页的某道题"在对话里打开"**：
+
+- 用这道题的规则、库和工具；
+- 题目指令预填在输入框里；
+- 随时可以点"检查"，在当前库上跑这道题的 SQL 检查。
+
+适合复现失败、追问模型为什么这样做。例如 calendar 题 `…bca89e7d_3e81ece9`：
+
+- 题目要求是"从 11 月 14 日起第一个没有日程的日子"。
+- 模型调 `query_freebusy` 看到 11-14 的 10:00–13:00 有日程，却仍然把会议排在 11-14。
+- 检查期望的是 11-16，所以"Event Scheduled"这条判 0。
+
+## 快速开始
 
 ```bash
-cp .env.example .env      # 填 LLM_*、RELAY_*、INTERNAL_API_TOKEN、AUTH_SECRET
-make dev                  # 开发：全栈 + 源码挂载 + 热重载
+cp .env.example .env
 ```
 
-| 服务 | 地址 |
-|---|---|
-| 前端 | http://localhost:3000（`WEB_HOST_PORT`） |
-| 后端 API / OpenAPI | http://127.0.0.1:8000/docs（`BACKEND_HOST_PORT`） |
-
-`make dev` 下改 `backend/app` 由 uvicorn 自动重载，改 `services/pi-agent/src` 由 tsx 重启，改 `web/src` 由 Next 热更新；
-`data/` 整个挂进容器，`make data` / `make index` 生成的文件直接写回仓库。依赖（requirements.txt / package.json）变了再跑一次 `make dev` 即可。
-
-| 命令 | 用途 |
-|---|---|
-| `make dev` | 开发模式 |
-| `make up` / `make up-memory` | 生产镜像起全栈 / 轻量演示（不起 Mongo、Redis、worker） |
-| `make test` / `make typecheck` | 后端 pytest / web 与 pi-agent 类型检查 |
-| `make logs S=backend` / `make sh S=web` | 看日志 / 进容器 |
-| `make ps` / `make down` / `make reset` | 状态 / 停止（保留数据卷）/ 连数据卷一起删 |
-
-MongoDB、Redis、pi-agent 只在容器网络内可见。`DEMO_SEED=true`（默认）时后端启动会写入组织与业务数据并入库制度语料，
-可以直接用演示账号登录。端口冲突、索引缓存、部署注意事项见 [`docs/deployment.md`](docs/deployment.md)。
-
-## 环境变量（关键项）
-
-| 变量 | 说明 | 默认 |
-|---|---|---|
-| `LLM_PROVIDER` / `LLM_API_KEY` / `LLM_BASE_URL` / `LLM_MODEL` | 主力对话模型 | — |
-| `DEEPSEEK_API_KEY` / `DEEPSEEK_MODEL` | 备用对话模型（未配置 `LLM_*` 时使用） | `deepseek-v4-flash` |
-| `RELAY_API_KEY` / `RELAY_BASE_URL` | 中转站（Embedding、重排） | `https://yunwu.ai/v1` |
-| `EMBEDDING_MODEL` | 向量模型（经中转站） | `text-embedding-3-large` |
-| `RERANKER_MODEL` | bge 重排模型（经中转站） | `BAAI/bge-reranker-v2-m3` |
-| `PI_AGENT_ENABLED` | 是否使用 pi 统一执行概率性 Agent；失败时自动回退 Python 本地实现 | `true` |
-| `PI_RUNTIME_TIMEOUT_*` | pi Intent/Rewrite/Answer/Verify/Reflect 分阶段超时 | `8/10/45/20/45s` |
-| `DEPT_AGENTS_ENABLED` / `DEPT_ID` | 全局部门路由开关 / 部门 Pod 强制范围 | `false` / 空 |
-| `VECTOR_BACKEND` | 向量存储；K8s 使用共享 `mongo` | `memory` |
-| `STORAGE_MODE` | `mongo` / `memory` | `mongo` |
-| `AUTH_SECRET` | Token 签名密钥（**生产必须改为强随机值**） | dev 占位值 |
-| `INTERNAL_API_TOKEN` | 内部接口 `/internal/*` 共享令牌（backend 与 pi-agent 一致） | 空（未配置则内部接口不可用） |
-| `SEED_DEMO_USERS` | 是否创建演示账号（生产设 `false`） | `true` |
-| `MAX_UPLOAD_MB` | 文档上传大小上限 | `20` |
-| `LOGIN_MAX_ATTEMPTS` / `LOGIN_WINDOW_SECONDS` | 登录失败限流 | `5` / `300` |
-| `MEMORY_SESSION_TTL_SECONDS` | Redis 工作记忆 TTL | `1800` |
-| `MEMORY_EVENT_RETENTION_DAYS` / `MEMORY_SUMMARY_RETENTION_DAYS` | 情景事件/摘要保留期 | `90` / `180` |
-| `MEMORY_EXTRACT_IDLE_SECONDS` / `MEMORY_EXTRACT_MAX_PENDING_TURNS` | 会话空闲多久或攒够几轮后抽取用户记忆 | `1800` / `10` |
-| `MEMORY_USER_FULL_RECALL_MAX` | 用户记忆不超过这么多条时全部注入 | `30` |
-| `MONGO_INITDB_ROOT_USERNAME` / `MONGO_INITDB_ROOT_PASSWORD` | MongoDB 根账号（compose 初始化） | `oa_admin` / 强随机 |
-| `REDIS_PASSWORD` | Redis 口令（compose requirepass） | 强随机 |
-
-
-## 各模块 README
-
-- [`backend/README.md`](backend/README.md)
-- [`services/pi-agent/README.md`](services/pi-agent/README.md)
-- [`web/README.md`](web/README.md)
-- [`deploy/README.md`](deploy/README.md)
-- [`docs/architecture.md`](docs/architecture.md) · [`docs/api.md`](docs/api.md) · [`docs/deployment.md`](docs/deployment.md) · [`docs/loop-engineering.md`](docs/loop-engineering.md)
-
-## 技术栈
-
-Python 3.12 · FastAPI · MongoDB(motor) · Redis · Next.js 15 · React 19 · TypeScript ·
-[pi](https://github.com/earendil-works/pi)（pi-agent-core + pi-ai）· OpenAI 兼容对话模型 ·
-text-embedding-3-large / bge-reranker-v2-m3（经中转站）· Docker · Kubernetes · Helm
-
-## 验证
+在 `.env` 里填一个对话模型的 key（`LLM_*` 或 `DEEPSEEK_API_KEY`），再填 `INTERNAL_API_TOKEN`。
 
 ```bash
-make test        # 后端单元测试
-make typecheck   # web 与 pi-agent
+make gym-data
 ```
 
-评测集位于 `data/eval/cases.jsonl`（构建方式见 `data/README.md`），`make eval` 按题型输出 Recall@5、MRR、引用正确率、答案一致性、拒答率和旧版误引率。
-部门 Agent 的 1→20 副本负载测试见 `loadtest/README.md`。
+下载题目和种子库，导入到 `data/gym/`（约 650 题、76 个种子库）。
 
-## 记忆与事实边界
+```bash
+make gym-pull
+```
 
-制度文档（`documents/chunks`）是唯一的事实来源，不算记忆；回答里的制度引用只能来自它。记忆分几层：
+拉取 7 个 gym 镜像。镜像只有 linux/amd64 版本，在 Apple 芯片上走模拟，会比较慢。
 
-| 层 | 存在哪 | 作用 |
-|---|---|---|
-| 工作记忆 | Redis，30 分钟 | 最近 10 条消息、实体、本轮检索到的 chunk ID |
-| 情景记忆 | `conversation_events` / `conversation_summaries` | 只追加的会话事件和摘要，也是自动记忆的原料 |
-| 用户记忆 | `user_instructions` / `user_memory_items` | 用户自己写的回复偏好 + 一句话一条的长期记忆 |
-| 组织记忆 | `org_memory_items` | 绑定官方来源的 FAQ / 流程提示，源文档失效即失效 |
-| 程序性记忆 | Skills / Hooks / Rules / 实验 | 改变下一轮的执行方式，支持灰度和回滚 |
+```bash
+make up
+```
 
-用户记忆的要点：
+浏览器打开 http://localhost:3000。
 
-- **会话结束后批量抽取**：会话空闲 30 分钟（或攒够 10 轮）后，对整段对话做一次抽取、按需一次合并，每轮回答不额外调用 LLM。
-- **带时效和来源**：每条记忆记下用户原话和成立时间；被新说法取代或否定时只标失效、不删除，用户在「个性化」面板里能看到依据。
-- **记忆少就全给**：不超过 30 条时全部放进上下文，超过才按向量相似度和权威等级召回。
+## 题目质检
 
-详见 [`backend/app/memory/README.md`](backend/app/memory/README.md)。
+题目里有一部分本身就坏了，比如检查写死了 Agent 不可能知道的新记录 ID，或者期望值类型写错。`preflight` 会在刚建好、什么都没动的库上把每道题的检查跑一遍，给题目打上以下标记：
 
-## 数据来源与许可
+| 标记 | 含义 |
+|---|---|
+| `seed_error` | 建库失败 |
+| `missing_tools` | `selected_tools` 里有服务端不存在的工具 |
+| `passes_on_seed` | 什么都不做检查就能通过，这道题无效 |
+| `sql_error` | 检查 SQL 在种子库上执行报错 |
+| `type_mismatch` | 只因期望值类型写错（`"1"` 对 `1`）永远过不了 |
+| `hardcoded_new_id` | 检查里写死了要新生成的记录 ID |
 
-- 制度语料来自 [GitLab Handbook](https://handbook.gitlab.com/)，© GitLab Inc.，按 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 使用；语料不随仓库分发，由脚本从原仓库重建。
-- 员工、工资条、休假等人事数据全部为脚本生成的假数据，不对应任何真实个人。
+```bash
+make preflight D=hr
+```
+
+结果写入 `data/gym/task_flags.json`，这个文件进 git。HR 的质检结果是：102 题里 97 题没有标记，5 题标记为 `hardcoded_new_id`。
+
+评测默认剔除带标记的题，报告里同时给出含坏题的分数。
+
+## 评测
+
+```bash
+make eval D=hr N=20
+```
+
+在 backend 容器里跑，经后端 API 走 pi（pi 回调工具时，后端要在自己进程里找到这道题的库）。
+
+```bash
+make eval D=all M=deepseek-v4-pro C=4
+```
+
+跑全部领域，指定模型，并发 4。
+
+在宿主机上跑脚本也行，但它只是客户端，后端和 pi 要在跑：
+
+```bash
+PYTHONPATH=backend python3 backend/scripts/gym_eval.py --domain hr --api http://localhost:8000 --resume
+```
+
+每题一条运行记录，写在 `data/runs/<run_id>.json`（摘要追加到 `data/runs/index.jsonl`）。汇总报告写在 `data/reports/gym_<tag>.json`，含 token 用量；`.env` 里配了 `MODEL_PRICES` 时还有费用估算。
+
+终端里会打印每个领域的这些指标：
+
+| 指标 | 含义 |
+|---|---|
+| pass@1 | 整题通过率 |
+| checks | 检查项通过率 |
+| calls | 平均工具调用次数 |
+| err% | 工具报错率 |
+| sec | 平均耗时 |
+
+用 `--resume` 可以跳过同一个 tag 下已经跑完的题，断了能接着跑。用 `--mode plus_10_tools` 会在可用工具里混入干扰工具。
+
+## 目录
+
+```
+backend/app/
+  config.py         环境变量配置；DATA_DIR（data/ 或容器里的 /data）
+  llm.py            模型目录（主模型 + 中转站多模型，单价）与 chat/completions 客户端
+  gym/client.py     一个 gym 服务：建库 / 删库、MCP（JSON 或 SSE 响应）、SQL；取值与比较规则与官方 verifier 一致
+  gym/tasks.py      加载题目与质检标记、按题构造服务、跑 verifiers、整理对话用的环境
+  agent/episode.py  一个环境：建库 → 发现并过滤工具 → 执行工具调用 → 判分 → 删库，记全部轨迹
+  agent/loop.py     一轮：把规则、指令、工具和历史交给 pi
+  agent/pi.py       pi-agent 客户端
+  chat.py           会话：一个会话一个库，多轮，重置 / 检查 / 删除
+  agent/runner.py   跑一道题并保存（API 和评测脚本共用）
+  runs.py           运行记录：<run_id>.json + index.jsonl 摘要
+  main.py           API
+backend/scripts/    gym_import.py · gym_preflight.py · gym_eval.py
+backend/tests/      假 gym 服务（httpx.MockTransport）+ 剧本式假 pi，测评测和多轮对话的完整流程
+services/pi-agent/  pi Agent 运行时（Fastify，只有 /v1/agent/loop）
+web/                Next.js：对话（/）和评测（/eval）
+data/gym/           题目与种子库（不进 git，task_flags.json 除外）
+data/runs/          运行记录（不进 git）
+data/chats/         会话（不进 git）
+data/reports/       评测汇总
+```
+
+## 开发
+
+```bash
+make dev
+```
+
+源码挂载、热重载。
+
+```bash
+make test
+```
+
+在容器里跑后端 pytest。
+
+```bash
+make typecheck
+```
+
+web 和 pi-agent 的 TypeScript 类型检查。
+
+## 许可
+
+- 代码：Apache-2.0。
+- EnterpriseOps-Gym 数据集：CC-BY-NC-4.0。仓库里不包含数据，由 `make gym-data` 下载。

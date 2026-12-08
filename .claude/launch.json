@@ -2,7 +2,7 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "oa-pi",
+      "name": "oa-gym",
       "runtimeExecutable": "docker",
       "runtimeArgs": ["compose", "-f", "docker-compose.yml", "-f", "docker-compose.dev.yml", "up", "--build"],
       "port": 3000

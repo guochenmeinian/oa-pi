@@ -1,30 +1,22 @@
 /**
  * Fastify service used only by the Python backend (X-Internal-Token).
- *   POST /v1/agent/run   single-step structured agent (intent / rewrite / answer / verify)
- *   POST /v1/agent/loop  function-calling agent loop over the tools sent with the request
+ *   GET  /health
+ *   POST /v1/agent/loop  {runId, systemPrompt, prompt, tools, maxSteps, timeoutMs, model?, history?}
+ *                        → {output, usage, transcript, messages, ...}
  */
-import Fastify, { type FastifyInstance, type FastifyReply } from "fastify";
+import Fastify, { type FastifyInstance } from "fastify";
 import { timingSafeEqual } from "node:crypto";
 import type { Config } from "./config.js";
-import {
-  extractJson, runAgent, runToolLoop, type AgentRuntime, type AgentType, type ChatTurn, type ToolSpec,
-} from "./agents.js";
-import type { ModelRef } from "./providers.js";
+import type { ModelRef, Runtime } from "./providers.js";
+import { runLoop, type ToolSpec } from "./loop.js";
 
-const AGENT_TYPES = new Set<AgentType>(["intent", "rewrite", "answer", "verify"]);
 const TOOL_NAME = /^[a-z][a-z0-9_]{1,63}$/;
 
-function internalAuthorized(config: Config, header: string | string[] | undefined): boolean {
+function authorized(config: Config, header: string | string[] | undefined): boolean {
   if (!config.internalApiToken || typeof header !== "string") return false;
   const expected = Buffer.from(config.internalApiToken);
   const supplied = Buffer.from(header);
   return expected.length === supplied.length && timingSafeEqual(expected, supplied);
-}
-
-function deny(config: Config, reply: FastifyReply) {
-  return reply.code(config.internalApiToken ? 401 : 503).send({
-    code: 1, message: config.internalApiToken ? "invalid internal token" : "internal token not configured",
-  });
 }
 
 async function withTimeout<T>(work: Promise<T>, timeoutMs: number): Promise<T> {
@@ -35,58 +27,41 @@ async function withTimeout<T>(work: Promise<T>, timeoutMs: number): Promise<T> {
   return Promise.race([work, timeout]).finally(() => handle && clearTimeout(handle));
 }
 
-const clampTimeout = (v: unknown) => Math.max(250, Math.min(Number(v ?? 30_000), 180_000));
+const clamp = (v: unknown, lo: number, hi: number, fallback: number) => {
+  const n = Number(v ?? fallback);
+  return Math.max(lo, Math.min(Number.isFinite(n) ? n : fallback, hi));
+};
 
-export function buildApp(config: Config, runtime: AgentRuntime): FastifyInstance {
-  const app = Fastify({ logger: false });
+export function buildApp(config: Config, runtime: Runtime): FastifyInstance {
+  const app = Fastify({ logger: false, bodyLimit: 32 * 1024 * 1024 });
 
-  app.get("/health", async () => ({ status: "ok", service: "oa-pi-agent", model: runtime.model.id }));
-
-  app.post("/v1/agent/run", async (req, reply) => {
-    if (!internalAuthorized(config, req.headers["x-internal-token"])) return deny(config, reply);
-    const body = (req.body ?? {}) as {
-      agentType?: AgentType; systemPrompt?: string; prompt?: string; outputMode?: "text" | "json";
-      timeoutMs?: number; traceId?: string; model?: ModelRef;
-    };
-    if (!body.agentType || !AGENT_TYPES.has(body.agentType)) return reply.code(400).send({ code: 1, message: "bad agentType" });
-    if (!body.systemPrompt || !body.prompt) return reply.code(400).send({ code: 1, message: "systemPrompt and prompt are required" });
-    if (body.systemPrompt.length > 32_000 || body.prompt.length > 128_000) {
-      return reply.code(413).send({ code: 1, message: "prompt too large" });
-    }
-    const started = Date.now();
-    try {
-      const { text, usage, model } = await withTimeout(runAgent(runtime, body.systemPrompt, body.prompt, body.model),
-        clampTimeout(body.timeoutMs));
-      const output = body.outputMode === "text" ? text : extractJson(text);
-      return { code: 0, message: "ok", data: { agentType: body.agentType, output, usage, model, latencyMs: Date.now() - started, traceId: body.traceId ?? "" } };
-    } catch (err) {
-      req.log.error(err);
-      return reply.code(502).send({ code: 1, message: String(err) });
-    }
-  });
+  app.get("/health", async () => ({ status: "ok", service: "oa-gym-pi-agent", model: runtime.model.id }));
 
   app.post("/v1/agent/loop", async (req, reply) => {
-    if (!internalAuthorized(config, req.headers["x-internal-token"])) return deny(config, reply);
-    const body = (req.body ?? {}) as {
-      runId?: string; systemPrompt?: string; messages?: ChatTurn[]; tools?: ToolSpec[]; maxSteps?: number; timeoutMs?: number;
-      model?: ModelRef;
-    };
-    const messages = (body.messages ?? []).filter((m) => (m.role === "user" || m.role === "assistant") && typeof m.content === "string");
-    const tools = (body.tools ?? []).filter((t) => TOOL_NAME.test(t?.name ?? "") && typeof t.parameters === "object");
-    if (!body.runId || !body.systemPrompt || !messages.length) {
-      return reply.code(400).send({ code: 1, message: "runId, systemPrompt and messages are required" });
+    if (!authorized(config, req.headers["x-internal-token"])) {
+      return reply.code(config.internalApiToken ? 401 : 503).send({
+        code: 1, message: config.internalApiToken ? "invalid internal token" : "internal token not configured" });
     }
+    const body = (req.body ?? {}) as {
+      runId?: string; systemPrompt?: string; prompt?: string; tools?: ToolSpec[]; maxSteps?: number; timeoutMs?: number;
+      model?: ModelRef; history?: unknown[];
+    };
+    if (!body.runId || !body.systemPrompt || !body.prompt) {
+      return reply.code(400).send({ code: 1, message: "runId, systemPrompt and prompt are required" });
+    }
+    const tools = (body.tools ?? []).filter((t) => TOOL_NAME.test(t?.name ?? "") && typeof t.parameters === "object");
     try {
-      const result = await withTimeout(runToolLoop(runtime, config, {
-        runId: body.runId, systemPrompt: body.systemPrompt, messages, tools,
-        maxSteps: Math.max(2, Math.min(Number(body.maxSteps ?? 6), 12)), model: body.model,
-      }), clampTimeout(body.timeoutMs));
+      const result = await withTimeout(runLoop(runtime, config, {
+        runId: body.runId, systemPrompt: body.systemPrompt, prompt: body.prompt, tools,
+        maxSteps: clamp(body.maxSteps, 2, 60, 50), model: body.model,
+        history: Array.isArray(body.history) ? body.history : undefined,
+      }), clamp(body.timeoutMs, 1_000, 1_800_000, 900_000));
       const prompt = result.usage.reduce((a, u) => a + u.prompt, 0);
       const hit = result.usage.reduce((a, u) => a + u.cacheRead, 0);
-      console.log(`[pi-agent] loop ${body.runId.slice(0, 8)} ${result.model}: ${result.steps} steps, tools=${result.toolCalls.map((t) => t.name).join(",") || "-"}, ${result.latencyMs}ms, cache ${hit}/${prompt}`);
+      console.log(`[pi-agent] ${body.runId.slice(0, 8)} ${result.model}: ${result.steps} steps, ${result.latencyMs}ms, cache ${hit}/${prompt}`);
       return { code: 0, message: "ok", data: result };
     } catch (err) {
-      req.log.error(err);
+      console.error(`[pi-agent] ${body.runId.slice(0, 8)} failed:`, err);
       return reply.code(502).send({ code: 1, message: String(err) });
     }
   });

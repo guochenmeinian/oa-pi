@@ -1,21 +1,12 @@
-"""pytest 根配置：强制离线（memory 存储 + hash 向量），保证测试无需外部服务。"""
+"""pytest 根配置：测试不连模型、不连 pi，gym 服务用假的 httpx 传输层模拟。"""
 from __future__ import annotations
 
 import os
 import sys
 
-# 保证 backend/ 可导入 app
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-# 必须在导入 app 之前设置
-os.environ.setdefault("STORAGE_MODE", "memory")
-os.environ.setdefault("EMBEDDING_PROVIDER", "hash")
-os.environ.setdefault("EMBEDDING_DIM", "128")
-os.environ.setdefault("LOOP_ENABLED", "true")
-os.environ.setdefault("LOOP_PHASE", "human_on_loop")
 os.environ.setdefault("PI_AGENT_ENABLED", "false")
-os.environ.setdefault("RERANKER_ENABLED", "false")
 os.environ.setdefault("DEEPSEEK_API_KEY", "")
+os.environ.setdefault("LLM_API_KEY", "")
 os.environ.setdefault("RELAY_API_KEY", "")
-# 测试不读写 data/index 入库缓存（缓存行为由 tests/test_index_cache.py 用 :memory: 库单独覆盖）
-os.environ.setdefault("INDEX_CACHE_ENABLED", "false")

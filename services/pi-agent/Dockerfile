@@ -1,4 +1,4 @@
-# OA 助手 pi 智能体服务（Node + TypeScript）
+# oa-gym pi 智能体服务（Node + TypeScript）
 FROM node:24-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./

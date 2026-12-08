@@ -1,45 +1,17 @@
-# OA 助手前端（React + Next.js）
+# oa-gym-pi 前端
 
-基于 Next.js 15（App Router）+ React 19 + TypeScript 的聊天界面，与后端（Python FastAPI）**前后端分离**。
+Next.js，两个页面：
 
+- **对话** `/`（`components/Chat.tsx`）：左边会话列表。新对话先选领域和环境（种子库 + 用户身份），之后多轮对话，
+  每条回答上方是这一轮调过的工具（参数、结果可展开）。可以重置环境、删除；从题目开的会话还能“检查”。
+- **评测** `/eval`（`components/Workbench.tsx`）：题目列表（按领域筛选、隐藏质检标记的题、最近一次是否通过），
+  题目指令、领域规则、可用工具、检查项（期望 / 实际），“运行”实时显示工具调用，右边是历史运行；
+  “在对话里打开”用这道题的规则、库和工具开一个会话。
 
-## 功能
+接口：
 
-- 登录与角色分流：员工账号 → 员工助手；管理员账号 → 管理后台
-- 员工助手：对话问答（`/api/v1/chat`），制度题展示部门路由与引用，个人数据题展示工具调用与权限拒答；
-  “我的人事”面板直接调 `/api/v1/hr/*`、`/api/v1/org/reports`（工资条明细、休假记录、经理查看下属休假）
-- 管理后台（`AdminDashboard`）：
-  - 总览：Loop 渐进退出进度（人在环中/环上/环外）与阶段说明
-  - 部门管理 · 文档入库：新建部门、上传文档、3.2 Pipeline 八阶段可视化
-  - 审核中心：审核单逐题判定、部门正确率与退出进度
-  - Loop 流程 · Skill 进化：五阶段循环、Skills/Hooks/Rules、badcase→rubric 规则
-    - 手动 Loop 自动跟踪异步作业并展示结构化结果，不再只返回 `job_id`
-    - 可执行基线 Skill + 自动挖掘 Skill 的工作流、灰度、版本和指标卡片
-  - 部门子 Agent：各 Agent 栈（Orchestrator/Intent/Retrieval/Answer/Verifier）可视化
-- `/api/*` 经 Next.js rewrites 代理到 Python 后端（无需额外 nginx）
+- `/api/*` 经 `next.config.mjs` 反向代理到后端（`BACKEND_URL` 在构建期写入）。
+- 两个 SSE 接口（`/api/v1/runs/stream`、`/api/v1/chats/{id}/messages`）走 `src/app/api/v1` 下自己的代理（`lib/sse-proxy.ts`）。
+  后端中途断开时，代理补一条 error 事件再结束。代理在运行期读 `BACKEND_URL`。
 
-## 目录结构
-
-```
-web/
-├── src/
-│   ├── app/                # App Router（layout / page / globals.css）
-│   ├── components/         # Login / Chat / AdminDashboard + admin/ 各面板
-│   │   └── admin/          # Overview / Dept / Review / Loop / Insights / Agent
-│   └── lib/                # api.ts 类型与调用封装（含鉴权 token）
-├── scripts/                # 三角色浏览器烟测与 Loop 页面烟测
-├── next.config.mjs         # rewrites 代理 + standalone 输出
-├── Dockerfile
-└── package.json
-```
-
-## 运行
-
-在仓库根目录 `make dev`：web 容器跑 `next dev`，挂载 `web/` 源码热更新，访问 http://localhost:3000 （`/api` 反代到 `backend:8000`）。
-`make up` 用生产镜像（`next build` 的 standalone 产物）。类型检查：`make typecheck`。
-
-## 环境变量
-
-| 变量 | 说明 | 默认 |
-|---|---|---|
-| `BACKEND_URL` | Python 后端地址（rewrites 目标） | `http://localhost:8000` |
+`make dev` 时 `next dev` 热重载；`make typecheck` 做类型检查。

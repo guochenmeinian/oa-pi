@@ -4,16 +4,18 @@
  */
 import { Agent } from "@earendil-works/pi-agent-core";
 import { loadConfig } from "./config.js";
-import { buildRuntime } from "./runtime.js";
-import { runAgent } from "./agents.js";
+import { buildRuntime } from "./providers.js";
 
 async function main(): Promise<void> {
   const config = loadConfig();
   const runtime = buildRuntime(config);
   let ok = true;
   try {
-    const { text: out } = await runAgent(runtime, "Reply with exactly: OK", "ping");
-    console.log(`[PASS] chat (${config.llmModel}): ${out.slice(0, 40)}`);
+    const agent = new Agent({ initialState: { systemPrompt: "Reply with exactly: OK", model: runtime.model, tools: [] },
+      streamFn: runtime.streamFn });
+    await agent.prompt("ping");
+    if (agent.state.errorMessage) throw new Error(agent.state.errorMessage);
+    console.log(`[PASS] chat (${config.llmModel})`);
   } catch (err) {
     ok = false;
     console.log(`[FAIL] chat: ${String(err)}`);

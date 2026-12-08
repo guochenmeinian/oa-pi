@@ -1,669 +1,388 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import {
-  actionId, ApiError, askQuestionStream, cancelAction, clearToken, confirmAction, deleteSession,
-  listSessions, login, myProfile, rememberForMe, sessionHistory, setToken, submitFeedback, submitImplicitFeedback,
-  type AgentRoute, type ChatResult, type Citation, type DeptRoute, type EmployeeProfile, type MetaRoute, type PendingAction,
-  type ResultCard, type SessionSummary, type StreamEvent, type ToolRoute, type User,
+  checkChat, createChat, deleteChat, getChat, gymStatus, listChats, listEnvs, resetChat, streamChat,
+  type Call, type Chat as ChatT, type ChatEvent, type ChatMessage, type ChatSummary, type Env, type GymServer,
 } from "@/lib/api";
-import { DEPT_NAMES, PERSONAS } from "@/lib/demo";
-import { APPROVER_ROLES } from "@/lib/requests";
-import ActionCard, { type ActionLocal } from "./ActionCard";
-import ResultCards, { mergeCards } from "./ResultCards";
-import RunTrace, { eventsFromTools } from "./RunTrace";
-import Transcript from "./Transcript";
 import ModelPicker, { useModelChoice } from "./ModelPicker";
-import Icon, { type IconName } from "./Icon";
-import Mascot from "./Mascot";
-import PersonaAvatar from "./PersonaAvatar";
-import MyHR from "./MyHR";
-import Personalize from "./Personalize";
-import styles from "./Chat.module.css";
+import Markdown from "./Markdown";
+import Icon from "./Icon";
+import Nav from "./Nav";
+import s from "./Chat.module.css";
 
-interface Message {
-  role: "user" | "assistant";
-  content: string;
-  citations?: ChatResult["citations"];
-  error?: boolean;
-  query?: string;
-  rated?: "up" | "down";
-  route?: DeptRoute | ToolRoute | MetaRoute | AgentRoute | null;
-  meta?: Pick<ChatResult, "confidence" | "intent_type" | "verification" | "retrieved_count">;
-  events?: StreamEvent[];
-  elapsed?: number;
-  actions?: PendingAction[];
-  cards?: ResultCard[];
-  usage?: ChatResult["usage"];
-  pending?: boolean;     // 仍在运行
-  live?: boolean;        // 本次会话里实时产生：过程逐条出现
-  startedAt?: number;
-}
+/* 对话：在一个 gym 环境（专属的库 + 用户身份）里和 Agent 多轮对话。
+   左边会话列表；中间对话，每条回答上方是这一轮调过的工具（参数、结果可展开）；库一直保留到重置或删除。 */
 
-const REFUSAL_LABELS: Record<string, string> = {
-  permission_denied: "无权限", not_in_whitelist: "无权限", no_evidence: "手册未覆盖", not_found: "未找到",
-  agent_error: "出错", verify_failed: "未通过校验",
+type Assistant = Extract<ChatMessage, { role: "assistant" }>;
+type LiveCall = Call & { pending?: boolean };
+type Live = { text: string; calls: LiveCall[]; step: number; started: number; error: string };
+
+const secs = (ms: number) => `${(ms / 1000).toFixed(1)}s`;
+const ago = (at: string) => {
+  const d = (Date.now() - new Date(at).getTime()) / 1000;
+  if (d < 60) return "刚刚";
+  if (d < 3600) return `${Math.floor(d / 60)} 分钟前`;
+  if (d < 86400) return `${Math.floor(d / 3600)} 小时前`;
+  return new Date(at).toLocaleDateString();
 };
+const fmt = (v: unknown) => (typeof v === "string" ? JSON.stringify(v) : JSON.stringify(v) ?? "null");
 
-type Suggestion = { icon: IconName; title: string };
-function suggestionGroups(p: EmployeeProfile | null): { key: string; label: string; items: Suggestion[] }[] {
-  const manager = !!p?.direct_reports?.length;
-  const approver = manager || !!p?.roles?.some(r => APPROVER_ROLES.includes(r)) || !!p?.capabilities?.includes("approvals:inbox");
-  return [
-    { key: "data", label: "我的数据", items: [
-      { icon: "file", title: "上个月工资到手多少？扣了哪些项？" },
-      { icon: "clock", title: "我今年休了几天假？还剩几天年假？" },
-      manager ? { icon: "agent", title: "我的团队有谁？今年各休了几天假？" } : { icon: "agent", title: "我的经理是谁？" },
-    ] },
-    { key: "do", label: "办事", items: approver ? [
-      { icon: "inbox", title: "我有哪些待审批" },
-      { icon: "receipt", title: "帮我报销昨天的客户晚餐 £180" },
-      { icon: "calendar", title: "下周三到周五请年假" },
-    ] : [
-      { icon: "receipt", title: "帮我报销昨天的客户晚餐 £180" },
-      { icon: "calendar", title: "下周三到周五请年假" },
-      { icon: "key", title: "申请 Salesforce 只读权限" },
-    ] },
-    { key: "policy", label: "公司制度", items: [
-      { icon: "search", title: "出差酒店每晚上限是多少？" },
-      { icon: "shield", title: "我所在国家的陪产假怎么规定？" },
-      { icon: "layers", title: "笔记本电脑丢了应该怎么处理？" },
-    ] },
-    { key: "acl", label: "权限边界", items: [
-      { icon: "shield", title: "帮我查一下我经理的工资条" },
-      manager ? { icon: "file", title: "看看我下属上个月的工资条" } : { icon: "agent", title: "列出我的直属下属" },
-      { icon: "clock", title: "Zara Singh 今年休了几天假？" },
-    ] },
-  ];
+function setUrl(id: string) {
+  const url = id ? `/?chat=${id}` : "/";
+  if (window.location.pathname + window.location.search !== url) window.history.replaceState(null, "", url);
 }
 
-type Command = { name: string; label: string; icon: IconName; run?: () => void; example?: string; arg?: (a: string) => unknown };
-
-/** 补全候选：除了首页卡片上的问题，再补一些常见问法。 */
-const EXTRA_PROMPTS = [
-  "我的工资条里个税扣了多少？", "我还剩几天年假？", "我的经理是谁？", "我的入职日期是哪天？",
-  "帮我请病假一天", "帮我报销打车费 £35", "帮我查一下报销政策", "出差住宿标准是什么？",
-  "试用期多长？", "公司的远程办公政策是什么？", "新员工入职需要准备什么？",
-];
-
-function makeSessionId() {
-  return typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : Date.now().toString();
-}
-
-/* ---------- 答案正文：**加粗** + 可悬停的引用标记 ---------- */
-function AnswerText({ text, citations, onCite }: { text: string; citations?: Citation[]; onCite: (n: number) => void }) {
-  const parts = text.split(/(\*\*[^*\n]+\*\*|`[^`\n]+`|\[\d+\])/g);
-  return (
-    <>
-      {parts.map((part, i) => {
-        if (part.startsWith("**") && part.endsWith("**") && part.length > 4) return <strong key={i}>{part.slice(2, -2)}</strong>;
-        if (part.length > 2 && part.startsWith("`") && part.endsWith("`")) return <code key={i} className={styles.inlineCode}>{part.slice(1, -1)}</code>;
-        const m = part.match(/^\[(\d+)\]$/);
-        if (m) {
-          const n = Number(m[1]);
-          const c = citations?.[n - 1];
-          if (!c) return null;
-          return (
-            <span key={i} className={styles.citeWrap}>
-              <button className={styles.cite} onClick={() => onCite(n)} aria-label={`来源 ${n}`}>{n}</button>
-              <span className={styles.citePop} role="tooltip">
-                <b>{c.doc_title || c.doc_id}</b>
-                <small>{[DEPT_NAMES[c.dept_id] || c.dept_id, ...(c.section_path || []).slice(-2)].filter(Boolean).join(" › ")}</small>
-                <span>{c.snippet}</span>
-              </span>
-            </span>
-          );
-        }
-        return <span key={i}>{part}</span>;
-      })}
-    </>
-  );
-}
-
-function StatusBadge({ m }: { m: Message }) {
-  const v = m.meta?.verification;
-  if (!m.meta || !v) return null;
-  if (v.refused) return <span className={`${styles.badge} ${styles.badgeWarn}`}><Icon name="shield" size={12} />{REFUSAL_LABELS[v.reason || ""] || "已拒答"}</span>;
-  if ((v as { kind?: string }).kind === "clarify") return <span className={`${styles.badge} ${styles.badgeQuiet}`}>需要补充信息</span>;
-  if (m.route?.type === "meta") return <span className={`${styles.badge} ${styles.badgeQuiet}`}>直接回答 · 未调用模型</span>;
-  if (m.route?.type === "tool") return <span className={`${styles.badge} ${styles.badgeOk}`}><Icon name="database" size={12} />HR 系统</span>;
-  if (v.mode === "extractive") return <span className={`${styles.badge} ${styles.badgeWarn}`}>原文摘录 · 未校验</span>;
-  return v.passed
-    ? <span className={`${styles.badge} ${styles.badgeOk}`}><Icon name="check" size={12} />已校验{v.score ? ` · ${Math.round(v.score * 100)}%` : ""}</span>
-    : <span className={`${styles.badge} ${styles.badgeWarn}`}>需复核</span>;
-}
-
-/** 合并 result.actions 与流里推送的 action 事件，按 id 去重，后到的覆盖先到的。 */
-function mergeActions(fromResult: PendingAction[], events: StreamEvent[]): PendingAction[] {
-  const byId = new Map<string, PendingAction>();
-  for (const e of events) if (e.type === "action" && e.action) byId.set(actionId(e.action), e.action);
-  for (const a of fromResult) byId.set(actionId(a), { ...byId.get(actionId(a)), ...a });
-  return [...byId.values()];
-}
-
-function fmtSec(ms: number) { return ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`; }
-
-/* ---------- 一轮回答：从上到下 = 头部 → 执行过程 → 结果卡片 → 答案 → 待确认单 → 来源 → 反馈 ----------
- * 实时回答时过程逐条出现；过程全部展示完（ready）后答案再淡入，过程收起为摘要但仍留在答案上方。 */
-function AssistantTurn({ m, i, actionState, runAction, openSrc, setOpenSrc, onCite, rate, copy, copied, onGrow }: {
-  m: Message; i: number;
-  actionState: Record<string, ActionLocal>;
-  runAction: (a: PendingAction, op: "confirm" | "cancel") => void;
-  openSrc: string | null; setOpenSrc: (id: string | null) => void;
-  onCite: (i: number, n: number) => void;
-  rate: (i: number, s: "up" | "down") => void;
-  copy: (m: Message, i: number) => void; copied: number | null;
-  onGrow: () => void;
-}) {
-  const [ready, setReady] = useState(!m.live);
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => {
-    if (!m.pending) return;
-    const t = setInterval(() => setNow(Date.now()), 100);
-    return () => clearInterval(t);
-  }, [m.pending]);
-
-  const events = useMemo(
-    () => (m.events?.length ? m.events : m.route?.type === "agent" ? eventsFromTools(m.route.tools) : []),
-    [m.events, m.route],
-  );
-  const done = !m.pending;
-  const showAnswer = done && (ready || !events.length);
-  const elapsed = m.pending ? now - (m.startedAt || now) : m.elapsed;
-
-  const onReady = useCallback(() => setReady(true), []);
-  useEffect(() => { if (showAnswer && m.live) onGrow(); }, [showAnswer, m.live, onGrow]);
-
-  // 结果卡片和答案一起出现：过程（含核对）没走完之前不展示任何"结果"
-  const cards = useMemo(() => (m.cards?.length ? m.cards : mergeCards([], m.events)), [m.cards, m.events]);
-
-  const mood = m.pending ? "think" : m.error || m.meta?.verification?.refused ? "sorry" : "happy";
-  return (
-    <article className={`${styles.answer} ${m.error ? styles.answerError : ""}`}>
-      <div className={styles.answerHead}>
-        <span className={styles.answerMark}><Mascot size={22} mood={mood} /></span>
-        {showAnswer ? <StatusBadge m={m} /> : <span className={styles.thinking}>{m.pending ? "正在处理" : "整理结果"}</span>}
-      </div>
-
-      {(events.length > 0 || m.pending) && (
-        <RunTrace events={events} done={done} animate={!!m.live} elapsed={elapsed} cacheRate={m.usage?.hit_rate} model={m.usage?.model}
-          onReady={onReady} onGrow={onGrow} />
-      )}
-
-      {showAnswer && (
-        <div className={styles.reveal}>
-          {cards.length ? <ResultCards cards={cards} /> : null}
-          <div className={styles.answerBody}>
-            <AnswerText text={m.content} citations={m.citations} onCite={n => onCite(i, n)} />
-          </div>
-
-          {m.actions?.length ? (
-            <div className={styles.actionCards}>
-              {m.actions.map(a => (
-                <ActionCard key={actionId(a)} action={a} local={actionState[actionId(a)]}
-                  onConfirm={x => runAction(x, "confirm")} onCancel={x => runAction(x, "cancel")} />
-              ))}
-            </div>
-          ) : null}
-
-          {m.citations?.length ? (
-            <div className={styles.sources}>
-              {m.citations.map((c, j) => {
-                const id = `${i}-${j}`;
-                const open = openSrc === id;
-                return (
-                  <div key={id} id={`src-${id}`} className={`${styles.source} ${open ? styles.sourceOpen : ""}`}>
-                    <button onClick={() => setOpenSrc(open ? null : id)}>
-                      <span className={styles.sourceNum}>{j + 1}</span>
-                      <b>{c.doc_title || c.doc_id}</b>
-                      <small>{DEPT_NAMES[c.dept_id] || c.dept_id}{c.section_path?.length ? ` › ${c.section_path.slice(-1)[0]}` : ""}</small>
-                      <Icon name="arrow" size={13} className={styles.chev} />
-                    </button>
-                    {open && <p>{c.snippet}</p>}
-                  </div>
-                );
-              })}
-            </div>
-          ) : null}
-
-          {m.query && !m.error && (
-            <div className={styles.actions}>
-              <button className={m.rated === "up" ? styles.actOn : ""} onClick={() => rate(i, "up")} disabled={!!m.rated} aria-label="有帮助">
-                <Icon name="check" size={14} />{m.rated === "up" ? "已反馈" : "有帮助"}
-              </button>
-              <button className={m.rated === "down" ? styles.actOff : ""} onClick={() => rate(i, "down")} disabled={!!m.rated}>
-                {m.rated === "down" ? "已记录，会进入改进队列" : "需改进"}
-              </button>
-              <button onClick={() => copy(m, i)}><Icon name={copied === i ? "check" : "copy"} size={14} />{copied === i ? "已复制" : "复制"}</button>
-              {!events.length && m.elapsed ? <small className={styles.elapsed}>{fmtSec(m.elapsed)}</small> : null}
-            </div>
-          )}
-        </div>
-      )}
-    </article>
-  );
-}
-
-export default function Chat({ user, onLogout, onSwitch }: { user: User; onLogout: () => void; onSwitch: (u: User) => void }) {
-  const [messages, setMessages] = useState<Message[]>([]);
+export default function Chat() {
+  const [chats, setChats] = useState<ChatSummary[]>([]);
+  const [chat, setChat] = useState<ChatT | null>(null);
+  const [chatId, setChatId] = useState("");
+  const [envs, setEnvs] = useState<Env[]>([]);
+  const [servers, setServers] = useState<GymServer[]>([]);
+  const [domain, setDomain] = useState("hr");
+  const [envId, setEnvId] = useState("");
   const [input, setInput] = useState("");
-  const [busy, setBusy] = useState(false);
-  const { models, model, choose: chooseModel } = useModelChoice();
-  const [sessionId, setSessionId] = useState<string | null>(null);
-  const [sessions, setSessions] = useState<SessionSummary[]>([]);
-  const [activeSession, setActiveSession] = useState<string | null>(null);
-  const [sidebarOpen, setSidebarOpen] = useState(true);
-  const [logOpen, setLogOpen] = useState(false);
-  const [memoryOpen, setMemoryOpen] = useState(false);
-  const [profile, setProfile] = useState<EmployeeProfile | null>(null);
-  const [hrOpen, setHrOpen] = useState(false);
-  const [switchOpen, setSwitchOpen] = useState(false);   // 左上角用户卡片
-  const [showSwitch, setShowSwitch] = useState(false);   // 卡片里展开身份列表
-  const meRef = useRef<HTMLDivElement>(null);
-  const [switching, setSwitching] = useState<string | null>(null);
-  const [group, setGroup] = useState("data");
-  const [openSrc, setOpenSrc] = useState<string | null>(null);
-  const [slashIdx, setSlashIdx] = useState(0);
-  const [tip, setTip] = useState(0);
-  const [actionState, setActionState] = useState<Record<string, ActionLocal>>({});
-  const listRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLTextAreaElement>(null);
-  const latestUnratedRef = useRef<{ query: string; answer: string } | null>(null);
+  const [live, setLive] = useState<Live | null>(null);
+  const [busy, setBusy] = useState("");          // creating | reset | check | delete
+  const [err, setErr] = useState("");
+  const [now, setNow] = useState(0);
+  const { models, model, choose } = useModelChoice();
+  const abort = useRef<AbortController | null>(null);
+  const scroller = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLTextAreaElement>(null);
 
-  const firstName = user.name.split(" ")[0] || user.name;
-  const persona = PERSONAS.find(p => p.user === user.username);
-  const groups = useMemo(() => suggestionGroups(profile), [profile]);
+  const refreshList = useCallback(() => listChats().then(setChats).catch(() => undefined), []);
 
-  useEffect(() => { myProfile().then(setProfile).catch(() => setProfile(null)); }, []);
-  const scrollDown = useCallback(() => {
-    const el = listRef.current;
-    if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
-  }, []);
-  useEffect(() => { scrollDown(); }, [messages.length, scrollDown]);
   useEffect(() => {
-    const el = inputRef.current;
-    if (el) { el.style.height = "auto"; el.style.height = `${Math.min(el.scrollHeight, 160)}px`; }
-  }, [input]);
+    refreshList();
+    listEnvs().then(setEnvs).catch(e => setErr(String(e)));
+    gymStatus().then(setServers).catch(() => setServers([]));
+    const id = new URLSearchParams(window.location.search).get("chat");
+    if (id) setChatId(id);
+  }, [refreshList]);
 
-  const refreshSessions = useCallback(() => listSessions().then(setSessions).catch(() => undefined), []);
-  useEffect(() => { refreshSessions(); }, [refreshSessions]);
   useEffect(() => {
-    if (!switchOpen) { setShowSwitch(false); return; }
-    const onDown = (e: MouseEvent) => { if (!meRef.current?.contains(e.target as Node)) setSwitchOpen(false); };
-    document.addEventListener("mousedown", onDown);
-    return () => document.removeEventListener("mousedown", onDown);
-  }, [switchOpen]);
+    setUrl(chatId);
+    if (!chatId) { setChat(null); return; }
+    let stale = false;
+    getChat(chatId).then(c => {
+      if (stale) return;
+      setChat(c);
+      setInput(c.draft || "");
+    }).catch(e => { if (!stale) { setErr(String(e instanceof Error ? e.message : e)); setChatId(""); } });
+    return () => { stale = true; };
+  }, [chatId]);
 
-  const startNewChat = useCallback(() => {
-    setSessionId(makeSessionId()); setActiveSession(null); setMessages([]); setTimeout(() => inputRef.current?.focus(), 0);
-  }, []);
-  const loadSession = useCallback(async (sid: string) => {
+  // 跟着新内容滚到底
+  useEffect(() => {
+    const el = scroller.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [chat?.messages.length, live?.calls.length, live?.step, chatId]);
+
+  // 运行中每秒刷新计时
+  useEffect(() => {
+    if (!live) return;
+    const t = setInterval(() => setNow(Date.now()), 500);
+    return () => clearInterval(t);
+  }, [live]);
+
+  // 输入框随内容长高
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 240)}px`;
+  }, [input, chat?.id]);
+
+  const domains = useMemo(() => [...new Set(envs.map(e => e.domain))], [envs]);
+  const domainEnvs = useMemo(() => envs.filter(e => e.domain === domain), [envs, domain]);
+  useEffect(() => { setEnvId(domainEnvs[0]?.env_id ?? ""); }, [domainEnvs]);
+  const serverUp = (name: string) => servers.find(x => x.server === name)?.up;
+
+  async function start() {
+    if (!envId || busy) return;
+    setBusy("creating"); setErr("");
     try {
-      const h = await sessionHistory(sid);
-      setSessionId(sid); setActiveSession(sid); setMessages(h as Message[]);
-    } catch { /* ignore */ }
-  }, []);
-  const removeSession = useCallback(async (sid: string) => {
-    try { await deleteSession(sid); } catch { /* ignore */ }
-    setSessions(s => s.filter(x => x.session_id !== sid));
-    if (sid === sessionId) startNewChat();
-  }, [sessionId, startNewChat]);
+      const c = await createChat({ env_id: envId }, model);
+      setChat(c); setChatId(c.id); setInput("");
+      refreshList();
+    } catch (e) { setErr(String(e instanceof Error ? e.message : e)); }
+    setBusy("");
+  }
 
-  // 快捷键：⌘K 新对话，/ 聚焦输入框，Esc 关闭抽屉
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const typing = (e.target as HTMLElement)?.closest("input, textarea");
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); startNewChat(); }
-      else if (e.key === "/" && !typing) { e.preventDefault(); setInput(v => v || "/"); inputRef.current?.focus(); }
-      else if (e.key === "Escape") { setLogOpen(false); setMemoryOpen(false); setHrOpen(false); setSwitchOpen(false); }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [startNewChat]);
-
-  const abortRef = useRef<AbortController | null>(null);
-  const stop = useCallback(() => abortRef.current?.abort(), []);
-
-  const send = useCallback(async (forced?: string) => {
-    const query = (forced ?? input).trim();
-    if (!query || busy) return;
-    const sid = sessionId ?? makeSessionId();
-    const t0 = Date.now();
-    // 先放一个占位回答：过程在它里面逐条长出来，结束后答案接在过程下面
-    setMessages(m => [...m, { role: "user", content: query },
-      { role: "assistant", content: "", query, pending: true, live: true, events: [], startedAt: t0 }]);
-    setInput(""); setBusy(true);
-    const patch = (fn: (x: Message) => Message) => setMessages(m => {
-      const last = m.length - 1;
-      return last >= 0 && m[last].role === "assistant" ? [...m.slice(0, last), fn(m[last])] : m;
+  function onEvent(e: ChatEvent) {
+    setLive(prev => {
+      if (!prev) return prev;
+      const l = { ...prev };
+      switch (e.type) {
+        case "turn": l.step = e.turn; break;
+        case "tool_start":
+          l.calls = [...l.calls, { seq: e.seq, turn: e.turn, tool: e.tool, args: e.args, ok: true, ms: 0, result: "", pending: true }];
+          break;
+        case "tool_end":
+          l.calls = l.calls.map(c => c.seq === e.seq ? { ...c, ok: e.ok, ms: e.ms, result: e.preview, pending: false } : c);
+          break;
+        case "error": l.error = e.message; break;
+      }
+      return l;
     });
-    const events: StreamEvent[] = [];
-    const controller = new AbortController();
-    abortRef.current = controller;
-    try {
-      const r = await askQuestionStream({ query, session_id: sid, dept_ids: null, model }, e => {
-        if (e.type !== "result") { events.push(e); patch(x => ({ ...x, events: [...events] })); }
-      }, controller.signal);
-      const finalSid = r.session_id || sid;
-      setSessionId(finalSid); setActiveSession(finalSid);
-      patch(x => ({
-        ...x, pending: false, content: r.answer, citations: r.citations, route: r.route, events: [...events],
-        elapsed: Date.now() - t0,
-        actions: mergeActions(r.actions || [], events),
-        cards: mergeCards(r.cards, events), usage: r.usage,
-        meta: { confidence: r.confidence, intent_type: r.intent_type, verification: r.verification, retrieved_count: r.retrieved_count },
-      }));
-      latestUnratedRef.current = { query, answer: r.answer };
-      refreshSessions();
-    } catch (e) {
-      const stopped = controller.signal.aborted;
-      patch(x => ({ ...x, pending: false, error: true, elapsed: Date.now() - t0,
-        content: stopped ? "已停止回答" : `请求失败：${e instanceof Error ? e.message : String(e)}` }));
-    } finally { abortRef.current = null; setBusy(false); }
-  }, [input, busy, sessionId, refreshSessions, model]);
-
-  /** 确认 / 放弃待确认单。结果按 action id 记在 actionState，卡片据此切换状态。 */
-  const runAction = useCallback(async (a: PendingAction, op: "confirm" | "cancel") => {
-    const id = actionId(a);
-    if (!id) return;
-    setActionState(s => ({ ...s, [id]: { ...s[id], busy: op, error: undefined } }));
-    try {
-      const r = op === "confirm" ? await confirmAction(id) : await cancelAction(id);
-      const next = { ...a, ...(r.action || {}), status: r.action?.status || (op === "confirm" ? "confirmed" : "cancelled") } as PendingAction;
-      setActionState(s => ({ ...s, [id]: { action: next, request: r.request ?? s[id]?.request ?? null } }));
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
-      if (e instanceof ApiError && e.status === 409) {
-        const expired = /expire|过期/i.test(msg);
-        setActionState(s => ({ ...s, [id]: {
-          ...s[id], busy: undefined,
-          action: expired ? { ...a, status: "expired" } : s[id]?.action,
-          error: expired ? undefined : (msg && !/^HTTP \d+$/.test(msg) ? msg : "存在阻断项，不能提交"),
-        } }));
-      } else {
-        setActionState(s => ({ ...s, [id]: { ...s[id], busy: undefined, error: `操作失败：${msg}` } }));
-      }
+    if (e.type === "message") {
+      setChat(c => c && { ...c, messages: [...c.messages, e.message] });
     }
-  }, []);
-
-  const rate = useCallback(async (i: number, signal: "up" | "down") => {
-    const msg = messages[i];
-    if (!msg || msg.role !== "assistant" || msg.rated || !msg.query) return;
-    setMessages(m => m.map((x, j) => (j === i ? { ...x, rated: signal } : x)));
-    latestUnratedRef.current = null;
-    try { await submitFeedback({ session_id: sessionId || "", query: msg.query, answer: msg.content, signal }); } catch { /* ignore */ }
-  }, [messages, sessionId]);
-
-  const [copied, setCopied] = useState<number | null>(null);
-  const copyAnswer = useCallback(async (m: Message, i: number) => {
-    await navigator.clipboard.writeText(m.content);
-    setCopied(i); setTimeout(() => setCopied(c => (c === i ? null : c)), 1400);
-    if (sessionId && m.query) submitImplicitFeedback({ session_id: sessionId, signal: "copy", query: m.query, answer: m.content }).catch(() => undefined);
-  }, [sessionId]);
-
-  useEffect(() => () => {
-    const p = latestUnratedRef.current;
-    if (sessionId && p) submitImplicitFeedback({ session_id: sessionId, signal: "abandon", query: p.query, answer: p.answer }).catch(() => undefined);
-  }, [sessionId]);
-
-  function focusSource(i: number, n: number) {
-    const id = `${i}-${n - 1}`;
-    setOpenSrc(id);
-    document.getElementById(`src-${id}`)?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }
 
-  async function switchTo(username: string, pass: string) {
-    setSwitching(username);
+  async function sendMessage() {
+    const text = input.trim();
+    if (!chat || !text || live) return;
+    setErr("");
+    setInput("");
+    setChat(c => c && { ...c, draft: "", messages: [...c.messages, { role: "user", text, at: new Date().toISOString() }] });
+    setLive({ text, calls: [], step: 0, started: Date.now(), error: "" });
+    const ctrl = new AbortController();
+    abort.current = ctrl;
+    let failed = "";
     try {
-      const res = await login(username, pass);
-      clearToken(); setToken(res.token); onSwitch(res.user);
-    } catch { setSwitching(null); }
-  }
-
-
-  /* ---------- / 指令 ---------- */
-  const isEmployee = !!profile?.emp_id;
-  const approver = !!profile?.direct_reports?.length || !!profile?.roles?.some(r => APPROVER_ROLES.includes(r)) || !!profile?.capabilities?.includes("approvals:inbox");
-  const commands: Command[] = [
-    { name: "new", label: "新对话", icon: "plus", run: startNewChat },
-    ...(isEmployee ? [
-      { name: "payslip", label: "看工资条", icon: "file", run: () => send("上个月工资到手多少？扣了哪些项？") },
-      { name: "leave", label: "请假", icon: "calendar", example: "下周三到周五", arg: (a: string) => send(`帮我请年假：${a}`) },
-      { name: "expense", label: "报销", icon: "receipt", example: "昨天的客户晚餐 £180", arg: (a: string) => send(`帮我报销${a}`) },
-      { name: "access", label: "申请系统权限", icon: "key", example: "Salesforce 只读", arg: (a: string) => send(`申请 ${a} 权限`) },
-    ] as Command[] : []),
-    ...(approver ? [{ name: "approvals", label: "待我审批", icon: "inbox", run: () => send("我有哪些待审批") } as Command] : []),
-    { name: "policy", label: "查公司制度", icon: "search", example: "出差酒店每晚上限是多少？", arg: (a: string) => send(`按公司制度：${a}`) },
-    ...(isEmployee ? [{ name: "hr", label: "打开我的人事", icon: "user", run: () => setHrOpen(true) } as Command] : []),
-    { name: "remember", label: "让我记住一件事", icon: "memory", example: "我负责 APAC 区的客户续约",
-      arg: async (a: string) => {
-        await rememberForMe({ text: a }).catch(() => undefined);
-        setMemoryOpen(true);
-      } },
-    { name: "memory", label: "个性化与记忆", icon: "memory", run: () => setMemoryOpen(true) },
-    { name: "switch", label: "切换演示身份", icon: "agent", run: () => { setSwitchOpen(true); setShowSwitch(true); } },
-  ];
-  const slashQuery = /^\/\S*$/.test(input) ? input.slice(1).toLowerCase() : null;
-  const slashItems = slashQuery === null ? [] : commands.filter(c => c.name.startsWith(slashQuery) || c.label.includes(slashQuery));
-  const slashOpen = slashItems.length > 0;
-  const argCmd = commands.find(c => c.arg && input.startsWith(`/${c.name} `));
-
-  function pickCommand(c: Command) {
-    setSlashIdx(0);
-    if (c.arg) { setInput(`/${c.name} `); inputRef.current?.focus(); return; }
-    setInput(""); c.run?.();
-  }
-
-  /* ---------- 灰色补全：空输入时给一条推荐，打字时按前缀补全，Tab 接受 ---------- */
-  const pool = useMemo(() => {
-    const seen = new Set<string>();
-    return [...groups.flatMap(g => g.items.map(x => x.title)), ...EXTRA_PROMPTS, ...sessions.map(x => x.title || "")]
-      .filter(t => t && !seen.has(t) && (seen.add(t), true));
-  }, [groups, sessions]);
-  const ghost = (() => {
-    if (input.includes("\n")) return "";
-    if (argCmd) return input === `/${argCmd.name} ` ? argCmd.example || "" : "";
-    if (input.startsWith("/")) return "";
-    if (!input) return pool.length ? pool[tip % pool.length] : "";
-    const hit = pool.find(t => t.length > input.length && t.startsWith(input));
-    return hit ? hit.slice(input.length) : "";
-  })();
-
-  function onComposerKey(e: ReactKeyboardEvent<HTMLTextAreaElement>) {
-    if (e.nativeEvent.isComposing) return;
-    if (slashOpen) {
-      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-        e.preventDefault();
-        const d = e.key === "ArrowDown" ? 1 : -1;
-        setSlashIdx(i => (i + d + slashItems.length) % slashItems.length); return;
-      }
-      if (e.key === "Enter" || e.key === "Tab") { e.preventDefault(); pickCommand(slashItems[Math.min(slashIdx, slashItems.length - 1)]); return; }
-      if (e.key === "Escape") { e.preventDefault(); setInput(""); return; }
+      await streamChat(chat.id, text, model, e => {
+        if (e.type === "error") failed = e.message;
+        onEvent(e);
+      }, ctrl.signal);
+    } catch (e) {
+      if (!ctrl.signal.aborted) failed = String(e instanceof Error ? e.message : e);
     }
-    if (e.key === "Tab" && !e.shiftKey && ghost) { e.preventDefault(); setInput(input + ghost); return; }
-    if (e.key === "Enter" && !e.shiftKey) {
+    abort.current = null;
+    setLive(null);
+    if (failed) setErr(failed);
+    // 换成服务端保存的版本（工具结果不截断）
+    getChat(chat.id).then(setChat).catch(() => undefined);
+    refreshList();
+  }
+
+  function onKey(e: KeyboardEvent<HTMLTextAreaElement>) {
+    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault();
-      if (argCmd) {
-        const a = input.slice(argCmd.name.length + 2).trim();
-        if (a) { setInput(""); argCmd.arg!(a); }
-        return;
-      }
-      send(); setTip(t => t + 1);
+      sendMessage();
     }
   }
 
-  const hasConversation = messages.length > 0;
-  const activeGroup = groups.find(g => g.key === group) || groups[0];
+  async function act(kind: "reset" | "check" | "delete") {
+    if (!chat || busy || live) return;
+    if (kind === "delete" && !window.confirm("删除这个会话？库会一起删掉。")) return;
+    setBusy(kind); setErr("");
+    try {
+      if (kind === "reset") setChat(await resetChat(chat.id));
+      if (kind === "check") {
+        const checks = await checkChat(chat.id);
+        setChat(c => c && { ...c, checks });
+      }
+      if (kind === "delete") {
+        await deleteChat(chat.id);
+        setChatId("");
+      }
+      refreshList();
+    } catch (e) { setErr(String(e instanceof Error ? e.message : e)); }
+    setBusy("");
+  }
+
+  const fromTask = !!chat?.source.task_id;
 
   return (
-    <div className={styles.app}>
-      <aside className={`${styles.sidebar} ${sidebarOpen ? "" : styles.sidebarClosed}`}>
-        <div className={styles.me} ref={meRef}>
-          <button className={styles.account} onClick={() => setSwitchOpen(v => !v)} aria-expanded={switchOpen} aria-haspopup="dialog">
-            <PersonaAvatar user={user.username} name={user.name} size={34} />
-            <span className={styles.accountText}>
-              <b>{user.name}</b>
-              <small>{profile?.emp_id ? `${persona?.role || profile.title} · ${profile.country}` : persona?.role || "员工"}</small>
-            </span>
-            <Icon name="arrow" size={14} className={switchOpen ? styles.chevUp : styles.chevDown} />
-          </button>
-          {switchOpen && (
-            <div className={styles.userPop} role="dialog" aria-label="我的信息">
-              <div className={styles.popHead}>
-                <PersonaAvatar user={user.username} name={user.name} size={44} />
-                <span><b>{profile?.name || user.name}</b><small>{profile?.title || persona?.role || "员工"}</small></span>
-              </div>
-              {profile?.emp_id ? (
-                <dl className={styles.fields}>
-                  <div><dt>员工编号</dt><dd>{profile.emp_id}</dd></div>
-                  <div><dt>部门</dt><dd>{DEPT_NAMES[profile.dept_id] || profile.dept_id}</dd></div>
-                  <div><dt>职级</dt><dd>{profile.level || "—"}</dd></div>
-                  <div><dt>地点</dt><dd>{profile.country} · {profile.entity}</dd></div>
-                  <div><dt>汇报对象</dt><dd>{profile.manager_id || "—"}</dd></div>
-                  <div><dt>直属下属</dt><dd>{profile.direct_reports.length ? `${profile.direct_reports.length} 人` : "无"}</dd></div>
-                </dl>
-              ) : (
-                <dl className={styles.fields}><div><dt>账号类型</dt><dd>{persona?.role || "员工"}</dd></div></dl>
-              )}
-              <div className={styles.popActions}>
-                {profile?.emp_id && <button onClick={() => { setSwitchOpen(false); setHrOpen(true); }}><Icon name="file" size={15} />我的人事</button>}
-                <button onClick={() => { setSwitchOpen(false); setMemoryOpen(true); }}><Icon name="memory" size={15} />个性化</button>
-                <button onClick={() => setShowSwitch(v => !v)} aria-expanded={showSwitch}><Icon name="agent" size={15} />切换演示身份
-                  <Icon name="arrow" size={13} className={showSwitch ? styles.chevUp : styles.chevDown} /></button>
-                {showSwitch && PERSONAS.filter(p => p.user !== user.username).map(p => (
-                  <button key={p.user} className={styles.persona} onClick={() => switchTo(p.user, p.pass)} disabled={!!switching}>
-                    <PersonaAvatar user={p.user} name={p.name} size={24} />
-                    <span><b>{p.name}</b><small>{p.role}</small></span>
-                    {switching === p.user ? <span className={styles.spin} /> : null}
-                  </button>
-                ))}
-                <button onClick={onLogout}><Icon name="logout" size={15} />退出到首页</button>
-              </div>
-            </div>
-          )}
-        </div>
-        <button className={styles.newChat} onClick={startNewChat}>
-          <Icon name="plus" size={16} />新对话<kbd>⌘K</kbd>
-        </button>
+    <div className={s.app}>
+      <header className={s.top}>
+        <Nav />
+        <span className={s.grow} />
+        <ModelPicker models={models} value={model} onChange={choose} disabled={!!live} />
+      </header>
 
-        <nav className={styles.sideNav}>
-          {profile?.emp_id && (
-            <button onClick={() => setHrOpen(true)}><Icon name="file" size={17} />我的人事</button>
-          )}
-          <button onClick={() => setMemoryOpen(true)}><Icon name="memory" size={17} />个性化</button>
-        </nav>
-
-        <div className={styles.history}>
-          <div className={styles.historyTitle}>最近</div>
-          {sessions.length === 0 && <div className={styles.historyEmpty}>还没有对话</div>}
-          {sessions.map(s => (
-            <div key={s.session_id} className={`${styles.historyItem} ${activeSession === s.session_id ? styles.historyActive : ""}`}
-              onClick={() => loadSession(s.session_id)}>
-              <span>{s.title || "新对话"}</span>
-              <button aria-label="删除对话" onClick={e => { e.stopPropagation(); removeSession(s.session_id); }}><Icon name="trash" size={14} /></button>
-            </div>
+      <aside className={s.side}>
+        <button className={s.newChat} onClick={() => setChatId("")}>+ 新对话</button>
+        <ul className={s.list}>
+          {chats.map(c => (
+            <li key={c.id}>
+              <button className={c.id === chatId ? s.rowOn : s.row} onClick={() => setChatId(c.id)}>
+                <span className={s.rowTitle}>{c.title || "新对话"}</span>
+                <span className={s.rowMeta}>
+                  <i className={c.live ? s.dotOk : s.dot} title={c.live ? "环境在线" : "环境已失效"} />
+                  <em>{c.domain}</em>
+                  {c.source.task_id && <span>题目</span>}
+                  <span>{c.turns} 轮</span>
+                  <span className={s.grow} />
+                  <span>{ago(c.updated_at)}</span>
+                </span>
+              </button>
+            </li>
           ))}
-        </div>
-
+          {chats.length === 0 && <li className={s.none}>还没有对话</li>}
+        </ul>
       </aside>
 
-      <section className={styles.main}>
-        <header className={styles.header}>
-          <button className={styles.iconBtn} aria-label="切换侧栏" onClick={() => setSidebarOpen(v => !v)}><Icon name="menu" size={18} /></button>
-          <span className={styles.headerTitle}>{activeSession ? sessions.find(s => s.session_id === activeSession)?.title || "对话" : "新对话"}</span>
-          <button className={styles.logBtn} onClick={() => setLogOpen(true)} disabled={!activeSession}
-            title="查看这个会话发给模型的全部内容和 token 用量">
-            <Icon name="layers" size={15} />完整记录
-          </button>
-        </header>
+      <main className={s.main}>
+        {err && <div className={s.err} onClick={() => setErr("")}>{err}</div>}
 
-        <main className={`${styles.thread} ${hasConversation ? "" : styles.threadEmpty}`} ref={listRef}>
-          {!hasConversation && (
-            <div className={styles.hero}>
-              <div className={styles.heroKicker}>以 {persona?.role || "员工"} 身份登录</div>
-              <h1>你好，{firstName}</h1>
-              {profile?.emp_id && (
-                <div className={styles.identity}>
-                  <div className={styles.idMain}>
-                    <PersonaAvatar user={user.username} name={user.name} size={40} />
-                    <div>
-                      <b>{profile.name}</b>
-                      <small>{profile.title} · {profile.country} · {profile.entity}</small>
-                    </div>
-                  </div>
-                  {persona && (
-                    <div className={styles.idCaps}>
-                      {persona.can.map(c => <span key={c} className={styles.capYes}><Icon name="check" size={11} />{c}</span>)}
-                      {persona.cannot.map(c => <span key={c} className={styles.capNo}>× {c}</span>)}
-                    </div>
-                  )}
-                </div>
-              )}
-              <div className={styles.tabs}>
-                {groups.map(g => (
-                  <button key={g.key} className={g.key === activeGroup.key ? styles.tabOn : ""} onClick={() => setGroup(g.key)}>{g.label}</button>
-                ))}
-              </div>
-              <div className={styles.cards} key={activeGroup.key}>
-                {activeGroup.items.map((s, i) => (
-                  <button key={s.title} onClick={() => send(s.title)} style={{ animationDelay: `${i * 50}ms` }}>
-                    <span className={styles.cardIcon}><Icon name={s.icon} size={17} /></span>
-                    <b>{s.title}</b>
-                    <Icon name="arrow" size={15} className={styles.cardGo} />
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {messages.map((m, i) => m.role === "user" ? (
-            <div key={i} className={styles.userRow}><div className={styles.userBubble}>{m.content}</div></div>
-          ) : (
-            <AssistantTurn key={i} m={m} i={i} actionState={actionState} runAction={runAction}
-              openSrc={openSrc} setOpenSrc={setOpenSrc} onCite={focusSource} rate={rate}
-              copy={copyAnswer} copied={copied} onGrow={scrollDown} />
-          ))}
-        </main>
-
-        <footer className={styles.composer}>
-          {slashOpen && (
-            <div className={styles.slashMenu} role="listbox">
-              {slashItems.map((c, i) => (
-                <button key={c.name} role="option" aria-selected={i === slashIdx}
-                  className={i === Math.min(slashIdx, slashItems.length - 1) ? styles.slashOn : ""}
-                  onMouseEnter={() => setSlashIdx(i)} onMouseDown={e => { e.preventDefault(); pickCommand(c); }}>
-                  <Icon name={c.icon} size={15} />
-                  <code>/{c.name}</code>
-                  <span>{c.label}</span>
-                  {c.example && <small>{c.example}</small>}
-                </button>
+        {!chatId ? (
+          <div className={s.pick}>
+            <h2>在哪个环境里对话？</h2>
+            <p className={s.hint}>每个对话有一个专属的库，从种子数据新建，Agent 用这个环境的全部工具，以下面的用户身份操作。库保留到你重置或删除对话。</p>
+            <div className={s.chips}>
+              {domains.map(d => (
+                <button key={d} className={d === domain ? s.chipOn : s.chip} onClick={() => setDomain(d)}>{d}</button>
               ))}
             </div>
-          )}
-          <div className={styles.inputBox}>
-            <div className={styles.field}>
-              {ghost && (
-                <div className={styles.ghost} aria-hidden>
-                  <span className={styles.ghostTyped}>{input}</span>{ghost}<kbd>Tab</kbd>
-                </div>
-              )}
-              <textarea ref={inputRef} value={input} rows={1} placeholder={ghost ? "" : "问制度、查人事数据或发起申请，输入 / 看指令"}
-                onChange={e => { setInput(e.target.value); setSlashIdx(0); }}
-                onKeyDown={onComposerKey} />
+            <ul className={s.envs}>
+              {domainEnvs.map(e => (
+                <li key={e.env_id}>
+                  <button className={e.env_id === envId ? s.envOn : s.env} onClick={() => setEnvId(e.env_id)}>
+                    {e.servers.map(x => (
+                      <span key={x.server} className={s.envLine}>
+                        <i className={serverUp(x.server) ? s.dotOk : s.dotBad} title={serverUp(x.server) ? "服务在线" : "服务离线"} />
+                        <code>{x.server}</code>
+                        <span className={s.who}>{x.identity || "—"}</span>
+                        <small>{x.seed}</small>
+                      </span>
+                    ))}
+                    <small className={s.envUse}>{e.tasks} 道题用这个环境</small>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <div className={s.pickFoot}>
+              <button className={s.primary} onClick={start} disabled={!envId || !!busy}>
+                {busy === "creating" ? "建库中…" : "开始对话"}
+              </button>
+              <small className={s.hint}>也可以在“评测”里打开一道题，用它的规则、库和工具对话，随时检查。</small>
             </div>
-            <ModelPicker models={models} value={model} onChange={chooseModel} disabled={busy} />
-            {busy
-              ? <button className={styles.sendBtn} aria-label="停止回答" title="停止" onClick={stop}><Icon name="stop" size={15} /></button>
-              : <button className={styles.sendBtn} aria-label="发送" onClick={() => send()} disabled={!input.trim()}><Icon name="send" size={17} /></button>}
           </div>
-          <p className={styles.footnote}>制度来自 GitLab 公开手册。Enter 发送 · Tab 采用推荐 · / 指令</p>
-        </footer>
-      </section>
+        ) : !chat ? (
+          <div className={s.empty}>加载中…</div>
+        ) : (
+          <>
+            <section className={s.head}>
+              <div className={s.headMain}>
+                <b className={s.title}>{chat.title}</b>
+                <div className={s.tags}>
+                  <span className={s.tag}>{chat.domain}</span>
+                  {chat.servers.map(x => (
+                    <span key={x.server} className={s.tag} title={`${x.server} · 种子库 ${x.seed}`}>{x.identity || x.server}</span>
+                  ))}
+                  <span className={chat.live ? s.tagOk : s.tagWarn}>{chat.live ? "环境在线" : "环境已失效"}</span>
+                  <details className={s.pop}>
+                    <summary>工具 {chat.tools.length}</summary>
+                    <div className={s.popBody}>{chat.tools.map(t => <code key={t}>{t}</code>)}</div>
+                  </details>
+                  <details className={s.pop}>
+                    <summary>领域规则</summary>
+                    <pre className={s.popBody}>{chat.system_prompt}</pre>
+                  </details>
+                  {fromTask && <a className={s.tag} href="/eval" title={chat.source.task_id}>题目 {chat.source.task_id!.slice(-8)}</a>}
+                </div>
+              </div>
+              <div className={s.actions}>
+                {fromTask && <button onClick={() => act("check")} disabled={!!busy || !!live || !chat.live}>{busy === "check" ? "检查中…" : "检查"}</button>}
+                <button onClick={() => act("reset")} disabled={!!busy || !!live} title="删库重建，Agent 不再记得之前的对话">
+                  {busy === "reset" ? "重建中…" : "重置环境"}
+                </button>
+                <button onClick={() => act("delete")} disabled={!!busy || !!live}>删除</button>
+              </div>
+            </section>
 
-      {hrOpen && profile && <MyHR profile={profile} onClose={() => setHrOpen(false)} onAsk={q => send(q)} />}
+            {chat.checks && (
+              <section className={s.checks}>
+                <b className={chat.checks.passed ? s.pass : s.fail}>{chat.checks.passed ? "检查全部通过" : "检查未通过"}</b>
+                <small>{chat.checks.checks.filter(c => c.passed).length}/{chat.checks.checks.length} · {new Date(chat.checks.at).toLocaleTimeString()}</small>
+                <ul>
+                  {chat.checks.checks.map((c, i) => (
+                    <li key={i}>
+                      <i className={c.passed ? s.dotOk : s.dotBad} />
+                      <span>{c.name}</span>
+                      <code>期望 {c.how === "equals" ? "" : `${c.how} `}{fmt(c.expected)}</code>
+                      <code className={c.passed ? "" : s.bad}>实际 {c.error ? c.error : fmt(c.actual)}</code>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
 
-      {memoryOpen && <Personalize onClose={() => setMemoryOpen(false)} />}
-      {logOpen && <Transcript sessionId={activeSession} onClose={() => setLogOpen(false)} />}
+            <div className={s.thread} ref={scroller}>
+              <div className={s.inner}>
+                {chat.messages.length === 0 && !live && (
+                  <div className={s.empty}>
+                    {fromTask ? "题目指令已经填在输入框里，可以直接发送，也可以先改一改。" : "说点什么。比如：我是谁？我能做哪些操作？"}
+                  </div>
+                )}
+                {chat.messages.map((m, i) =>
+                  m.role === "user" ? (
+                    <div key={i} className={s.user}><p>{m.text}</p></div>
+                  ) : m.role === "event" ? (
+                    <div key={i} className={s.event}><span>{m.text}</span></div>
+                  ) : (
+                    <AssistantMsg key={i} m={m} />
+                  ),
+                )}
+                {live && (
+                  <div className={s.assistant}>
+                    <Calls calls={live.calls} />
+                    <div className={s.thinking}>
+                      <i className={s.spin} />
+                      {live.calls.some(c => c.pending) ? "执行工具…" : "思考中…"}
+                      <small>{secs((now || Date.now()) - live.started)}</small>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className={s.composer}>
+              <div className={s.inputBox}>
+                <textarea ref={box} rows={1} value={input} onChange={e => setInput(e.target.value)} onKeyDown={onKey}
+                  disabled={!chat.live} placeholder={chat.live ? "发消息（Enter 发送，Shift+Enter 换行）" : "环境已失效（后端重启过），先重置环境"} />
+                {live ? (
+                  <button className={s.send} onClick={() => abort.current?.abort()} title="停止观看（这一轮会在后台跑完）"><Icon name="stop" size={16} /></button>
+                ) : (
+                  <button className={s.send} onClick={sendMessage} disabled={!input.trim() || !chat.live} title="发送">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 19V5M5 12l7-7 7 7" /></svg>
+                  </button>
+                )}
+              </div>
+            </div>
+          </>
+        )}
+      </main>
     </div>
+  );
+}
+
+function AssistantMsg({ m }: { m: Assistant }) {
+  const tokens = m.tokens ? `${((m.tokens.prompt + m.tokens.output) / 1000).toFixed(1)}k tokens` : "";
+  return (
+    <div className={s.assistant}>
+      <Calls calls={m.calls} />
+      {m.text && <Markdown text={m.text} />}
+      {m.error && <div className={s.err}>{m.error}</div>}
+      <small className={s.meta}>
+        {[m.model.split("/").pop(), m.calls.length ? `${m.calls.length} 次工具调用` : "", secs(m.ms), tokens,
+          m.cost != null ? `$${m.cost.toFixed(4)}` : ""].filter(Boolean).join(" · ")}
+      </small>
+    </div>
+  );
+}
+
+function Calls({ calls }: { calls: LiveCall[] }) {
+  if (!calls.length) return null;
+  return (
+    <ol className={s.calls}>
+      {calls.map(c => (
+        <li key={c.seq} className={c.pending ? s.callPending : c.ok ? "" : s.callErr}>
+          <details>
+            <summary>
+              <i className={c.pending ? s.dot : c.ok ? s.dotOk : s.dotBad} />
+              <code className={s.tool}>{c.tool}</code>
+              <code className={s.args}>{JSON.stringify(c.args)}</code>
+              <small>{c.pending ? "…" : `${c.ms}ms`}</small>
+            </summary>
+            <pre>{JSON.stringify(c.args, null, 2)}</pre>
+            <pre className={s.result}>{c.result || (c.pending ? "执行中…" : "")}</pre>
+          </details>
+        </li>
+      ))}
+    </ol>
   );
 }

@@ -1,7 +1,7 @@
 /**
  * Model provider wiring on top of @earendil-works/pi-ai (OpenAI chat-completions compatible endpoints).
  *
- * Two providers, named the same as on the Python side (app/llm/models.py):
+ * Two providers, named the same as on the Python side (backend/app/llm.py):
  *   main   LLM_* if set, else DEEPSEEK_*: the default model
  *   relay  RELAY_BASE_URL / RELAY_API_KEY: a gateway with many models behind one key
  * A request may name {provider, id}; the model is registered on first use, so the catalog lives in Python only.
@@ -11,6 +11,14 @@ import { openAICompletionsApi } from "@earendil-works/pi-ai/api/openai-completio
 import type { Config } from "./config.js";
 
 export interface ModelRef { provider: string; id: string }
+
+/** Model registry + streamFn shared by every loop. */
+export interface Runtime {
+  model: Model<"openai-completions">;
+  resolve: (ref?: ModelRef | null) => Model<"openai-completions">;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  streamFn: any; // models.streamSimple.bind(models): third-party type boundary
+}
 
 interface ProviderDef { name: string; baseUrl: string; keys: string[] }
 
@@ -69,4 +77,13 @@ export class ModelRegistry {
     if (!m) throw new Error(`model not configured: ${ref.provider}/${ref.id}`);
     return m as Model<"openai-completions">;
   }
+}
+
+export function buildRuntime(config: Config): Runtime {
+  const registry = new ModelRegistry(config);
+  return {
+    model: registry.main,
+    resolve: (ref) => registry.resolve(ref),
+    streamFn: registry.models.streamSimple.bind(registry.models),
+  };
 }

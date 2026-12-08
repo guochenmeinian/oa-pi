@@ -1,3 +1,1 @@
-"""OA 助手后端应用包。"""
-
-__version__ = "0.1.0"
+"""oa-gym 后端：在 EnterpriseOps-Gym 企业环境里跑 Agent、判分。"""

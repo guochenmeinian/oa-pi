@@ -1,55 +1,41 @@
-# OA 助手 pi Agent Runtime
+# oa-gym-pi · pi Agent Runtime
 
-基于 [pi](https://github.com/earendil-works/pi)（`@earendil-works/pi-agent-core` + `@earendil-works/pi-ai`）实现的 Agent 执行引擎，
-服务于企业 OA 员工助手（公司制度问答 + 工资条 / 休假 / 组织信息等 HR 工具）。
+基于 [pi](https://github.com/earendil-works/pi)（`@earendil-works/pi-agent-core` + `@earendil-works/pi-ai`）的 Agent 执行引擎，
+在 EnterpriseOps-Gym 的题目里跑 function-calling 循环。
 
-> Python 后端是唯一控制平面；pi Runtime 只负责执行 Agent 循环与模型调用，不读业务数据库、不判定权限。
+> Python 后端是控制平面：建库、发现与过滤工具、判分、记录都在后端；pi 只负责 Agent 循环和模型调用。
 
-## 架构职责
-
-| 服务 | 职责 |
-|---|---|
-| **pi Runtime（本服务）** | Function-calling Agent 循环、单步结构化 Agent（intent / rewrite / answer / verify）的模型调用与 JSON 解析 |
-| **Python 控制平面** | 鉴权、元问题路由、工具注册表与权限白名单（`app/harness/toolkit.py`）、HRService 数据级权限、事实检索、记忆、系统提示词（`app/harness/agent_prompt.py`）、Verifier、Loop 策略发布与回滚 |
-
-一次 Agent 循环的数据流：
+一次运行的数据流：
 
 ```
-Python agent_runner ──POST /v1/agent/loop──▶ pi（runId + systemPrompt + messages + 工具 JSON Schema）
-                                              │ 模型决定调用工具，例如 get_payslip / search_policies
-pi ──POST {BACKEND_URL}/api/v1/internal/tools/{name}（run_id + args，X-Internal-Token）──▶ Python toolkit
-                                              │ Python 按 run_id 找回用户权限上下文与证据库，执行并返回结果
-pi ◀──────────────────────────────────────────┘ 直到模型给出最终答案 → 返回 data.output（字符串）
+backend ──POST /v1/agent/loop──▶ pi（runId + 题目的 system_prompt + user_prompt + 本题工具的 JSON Schema）
+                                  │ 模型决定调用工具，例如 create_new_hr_case
+pi ──POST {BACKEND_URL}/api/v1/internal/tools/{name}（run_id + args，X-Internal-Token）──▶ backend
+                                  │ backend 按 run_id 找回本题 Episode，转发到 gym 的 MCP 服务（带 x-database-id）
+pi ◀──────────────────────────────┘ 结果原文回给模型（业务错误以 "ERROR: " 开头）；直到模型给出最终回复
 ```
-
-工具列表随每次请求下发，且已按当前员工能力（employee / manager / people_ops / admin）过滤；pi 无法扩大工具权限。
 
 ## 目录结构
 
 ```
-services/pi-agent/
-├── src/
-│   ├── config.ts        # 环境配置（LLM_* 优先，DEEPSEEK_* 备选）
-│   ├── providers.ts     # pi-ai 提供方（OpenAI chat-completions 兼容端点）
-│   ├── runtime.ts       # 运行时装配（model + streamFn）
-│   ├── agents.ts        # runAgent（单步结构化 Agent）+ runToolLoop（Function-calling 循环）
-│   ├── backend.ts       # 回调 Python /api/v1/internal/tools/{name}
-│   ├── server.ts        # Fastify HTTP 服务
-│   ├── doctor.ts        # pi 侧自检（模型连通 + 一轮工具调用）
-│   └── index.ts         # 入口
-├── Dockerfile
-└── package.json
+services/pi-agent/src/
+├── config.ts     # 环境配置（LLM_* 优先，DEEPSEEK_* 备选）
+├── providers.ts  # 模型注册（main / relay 两个供应商，与后端同名）+ 运行时装配
+├── loop.ts       # function-calling 循环、用量与 transcript 提取
+├── backend.ts    # 回调后端 /api/v1/internal/tools/{name}
+├── server.ts     # Fastify：/health、/v1/agent/loop
+├── doctor.ts     # 自检（模型连通 + 一轮工具调用）
+└── index.ts      # 入口
 ```
 
 ## 接口
 
-所有业务接口仅供 Python 后端调用，要求请求头 `X-Internal-Token`。
+仅供后端调用，要求请求头 `X-Internal-Token`。
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
 | GET | `/health` | 探活 |
-| POST | `/v1/agent/run` | 单步结构化 Agent：`agentType`（intent / rewrite / answer / verify）、`systemPrompt`、`prompt`、`outputMode`（text / json）、`timeoutMs`、`traceId`，返回 `data.output` |
-| POST | `/v1/agent/loop` | Function-calling Agent 循环：`runId`、`systemPrompt`、`messages`、`tools`、`maxSteps`、`timeoutMs`，返回 `data.output`（最终答案文本） |
+| POST | `/v1/agent/loop` | `runId`、`systemPrompt`、`prompt`、`tools`、`maxSteps`（≤60）、`timeoutMs`、`model?`（`{provider, id}`），返回 `output`、`usage`（每次模型调用）、`transcript`、`steps` |
 
 ## 运行
 
@@ -60,8 +46,9 @@ services/pi-agent/
 
 | 变量 | 说明 |
 |---|---|
-| `LLM_PROVIDER` / `LLM_API_KEY` / `LLM_BASE_URL` / `LLM_MODEL` | 通用 OpenAI 兼容对话模型（如 Turing）；配置了 `LLM_API_KEY` 时优先，与后端读取同一组变量 |
+| `LLM_PROVIDER` / `LLM_API_KEY` / `LLM_BASE_URL` / `LLM_MODEL` | 通用 OpenAI 兼容对话模型；配置了 `LLM_API_KEY` 时优先，与后端读取同一组变量 |
 | `DEEPSEEK_API_KEY` / `DEEPSEEK_BASE_URL` / `DEEPSEEK_MODEL` | 未配置 `LLM_API_KEY` 时使用的备选提供方 |
+| `RELAY_API_KEY` / `RELAY_BASE_URL` | 中转站（provider `relay`），后端选了中转站模型时用 |
 | `BACKEND_URL` | Python 后端地址（工具回调 `{BACKEND_URL}/api/v1/internal/tools/{name}`） |
 | `INTERNAL_API_TOKEN` | 内部接口共享令牌，必须与后端一致 |
 | `PORT` / `HOST` | 监听地址，默认 `0.0.0.0:8100` |
@@ -70,10 +57,9 @@ services/pi-agent/
 
 ## 关键设计
 
-1. **工具由 Python 定义**：pi 不内置任何业务工具；工具 schema 随请求到达，执行一律回调后端，
-   权限、数据过滤（如员工只能看本人工资条、经理可看直属下属休假）和证据登记都在 Python 侧完成。
-2. **提示词由 Python 管理**：系统提示词在 `app/harness/agent_prompt.py`，pi 只负责执行。
-3. **Loop 边界**：生产 Loop 由 Python `LoopEngine` + Redis Stream Worker 控制；Reflect 阶段同样通过
-   `/v1/agent/loop` 执行，使用 reflect 工具（`list_bad_cases` / `get_trace` / `propose_rule` / `propose_skill` / `propose_hook`），
-   提案一律进入待审核状态，pi 不负责策略发布。
-4. **故障降级**：Runtime 不可用、超时或输出不合法时，Python 回退到原生 Agent 循环 / 本地 LLM / 规则路径。
+1. **工具由后端下发**：pi 不内置任何工具；每道题的工具 schema（来自 gym 的 MCP `tools/list`，已按 selected_tools −
+   restricted_tools 过滤，名字规整成 `^[a-z][a-z0-9_]{1,63}$`）随请求到达，执行一律回调后端。
+2. **提示词来自题目**：system 就是题目自带的领域规则，和官方 ReAct 基线一致，pi 不加料。
+3. **只有这一套 Agent 循环**：后端不再有 Python 版的备用循环；pi 不可用时这一轮直接记失败（库可能已被改过，不在同一个库上重跑）。
+4. **不存状态，多轮靠 history**：每次请求就是一轮。返回的 `messages` 是本轮结束时的完整上下文，后端存在会话里，
+   下一轮作为 `history` 原样传回（`initialState.messages`）；`transcript` 和 `usage` 只含本轮新增的部分。

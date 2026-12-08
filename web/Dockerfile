@@ -1,4 +1,4 @@
-# OA 助手前端（Next.js standalone）
+# oa-gym 前端（Next.js standalone）
 FROM node:24-alpine AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
@@ -19,7 +19,10 @@ RUN mkdir -p public
 
 FROM node:24-alpine AS runtime
 WORKDIR /app
-ENV NODE_ENV=production \
+# 流式代理 app/api/v1/runs/stream 在运行期读 BACKEND_URL，这里也要带上
+ARG BACKEND_URL=http://backend:8000
+ENV BACKEND_URL=$BACKEND_URL \
+    NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
     HOSTNAME=0.0.0.0 \
     PORT=3000

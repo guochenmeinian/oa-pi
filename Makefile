@@ -1,64 +1,50 @@
-.PHONY: help dev up up-memory build ps down reset logs sh test typecheck doctor pi-doctor seed ingest data-fetch data index eval-generate eval eval-agent
+.PHONY: help gym-data gym-pull dev up build ps down logs sh test typecheck preflight eval pi-doctor
 
 help:
-	@echo "OA 助手 · 常用命令（全部在 Docker 里跑，宿主机只需要 Docker 和 make）"
+	@echo "oa-gym-pi · 常用命令"
 	@echo ""
-	@echo "开发"
-	@echo "  make dev            开发模式：全栈 + 源码挂载 + 热重载（backend / pi-agent / web）"
-	@echo "  make logs           跟踪日志（S=backend 只看某个服务）"
-	@echo "  make sh             进入容器 shell（默认 backend，S=web 换服务）"
-	@echo "  make test           后端单元测试（容器内 pytest；T=tests/test_oa.py 只跑某个文件）"
-	@echo "  make typecheck      web 与 pi-agent 的 TypeScript 类型检查"
+	@echo "准备"
+	@echo "  make gym-data      下载 EnterpriseOps-Gym 题目 + 种子库，导入 data/gym（宿主机跑，需要 python3）"
+	@echo "  make gym-pull      拉取 7 个 gym MCP 镜像（amd64，约 10GB）"
 	@echo ""
-	@echo "运行 / 部署"
-	@echo "  make up             生产镜像起全栈（Mongo + Redis + worker），和部署时一致"
-	@echo "  make up-memory      轻量演示：memory 存储，不起 Mongo / Redis / worker"
-	@echo "  make build          只构建生产镜像"
-	@echo "  make ps             查看容器状态"
-	@echo "  make down           停止并删除容器（保留数据卷）"
-	@echo "  make reset          停止并删除容器和数据卷（Mongo / Redis / 上传文件全部清空）"
+	@echo "开发 / 运行"
+	@echo "  make dev           全栈 + 源码挂载 + 热重载"
+	@echo "  make up            生产镜像起全栈"
+	@echo "  make logs / sh     日志（S=服务名）/ 进容器"
+	@echo "  make test          后端单元测试（容器内 pytest）"
+	@echo "  make typecheck     web 与 pi-agent 类型检查"
+	@echo "  make down          停止并删除容器"
 	@echo ""
-	@echo "数据（详见 data/README.md）"
-	@echo "  make data-fetch     克隆 GitLab Handbook 快照到 data/raw（需要 git）"
-	@echo "  make data           构建语料、组织数据、业务数据、评测候选"
-	@echo "  make index          预热 data/index 入库缓存（需 API Key）"
-	@echo "  make eval-generate  用 LLM 把评测证据生成问题（需 API Key）"
-	@echo "  make eval           在 test 集上评测"
-	@echo "  make eval-agent     Agent 端到端评测（data/eval/agent_cases.jsonl，REPEAT=3 跑稳定性）"
-	@echo "  make seed / ingest  手动写入种子数据 / 入库语料（DEMO_SEED=true 时启动已自动执行）"
-	@echo "  make doctor         模型连通性自检；make pi-doctor 检查 pi 框架"
+	@echo "评测（在 backend 容器里跑，结果写 data/runs 与 data/reports）"
+	@echo "  make preflight D=hr        空库质检：不做任何操作就跑检查，标记坏题 → data/gym/task_flags.json"
+	@echo "  make eval D=hr N=20 M=     跑题 + SQL 判分（D 领域，N 题数，M 模型 id，C 并发）"
 
 COMPOSE ?= docker compose
 COMPOSE_DEV = $(COMPOSE) -f docker-compose.yml -f docker-compose.dev.yml
-COMPOSE_MEMORY = $(COMPOSE) -f docker-compose.yml -f docker-compose.memory.yml
-# 数据脚本不依赖 Mongo / Redis，用一次性容器跑，开发栈没起也能用；data/ 以读写方式挂载
-RUN_DATA = $(COMPOSE_DEV) run --rm --no-deps backend
 S ?=
 T ?=
+D ?= hr
+N ?= 0
+M ?=
+C ?= 2
+GYM_VENV = data/external/.venv
 
-# ---------- 开发 ----------
+# ---------- 准备 ----------
+$(GYM_VENV)/bin/python:
+	python3 -m venv $(GYM_VENV) && $(GYM_VENV)/bin/pip install -q pandas pyarrow huggingface_hub
+
+gym-data: $(GYM_VENV)/bin/python
+	PYTHONPATH=backend $(GYM_VENV)/bin/python backend/scripts/gym_import.py --download
+
+gym-pull:
+	$(COMPOSE) pull gym-csm gym-teams gym-calendar gym-email gym-itsm gym-hr gym-drive
+
+# ---------- 开发 / 运行 ----------
 dev:
 	$(COMPOSE_DEV) up -d --build -V
 
-logs:
-	$(COMPOSE) logs -f --tail=200 $(S)
-
-sh:
-	$(COMPOSE) exec $(or $(S),backend) sh
-
-test:
-	$(RUN_DATA) python -m pytest -q $(T)
-
-typecheck:
-	$(COMPOSE_DEV) run --rm --no-deps web npx tsc --noEmit
-	$(COMPOSE_DEV) run --rm --no-deps pi-agent npm run typecheck
-
-# ---------- 运行 / 部署 ----------
 up:
 	$(COMPOSE) up -d --build
-
-up-memory:
-	$(COMPOSE_MEMORY) up -d --build
 
 build:
 	$(COMPOSE) build
@@ -67,42 +53,27 @@ ps:
 	$(COMPOSE) ps
 
 down:
-	$(COMPOSE_MEMORY) --profile deploy down
+	$(COMPOSE) down
 
-reset:
-	$(COMPOSE_MEMORY) --profile deploy down -v
+logs:
+	$(COMPOSE) logs -f --tail=200 $(S)
 
-# ---------- 数据 ----------
-data-fetch:
-	mkdir -p data/raw && cd data/raw && git clone --depth 1 --filter=blob:none --no-checkout https://gitlab.com/gitlab-com/content-sites/handbook.git \
-	  && cd handbook && git sparse-checkout set content/handbook content/job-description-library data/misused_terms.yml && git checkout
+sh:
+	$(COMPOSE) exec $(or $(S),backend) sh
 
-data:
-	$(RUN_DATA) sh -c "python -m scripts.data.build_corpus --scope core \
-	  && python -m scripts.data.build_org --headcount 400 && python -m scripts.data.build_business \
-	  && python -m scripts.data.build_eval candidates"
+test:
+	$(COMPOSE_DEV) run --rm --no-deps backend python -m pytest -q $(T)
 
-index:
-	$(RUN_DATA) python -m scripts.build_index --concurrency 8
-
-eval-generate:
-	$(RUN_DATA) python -m scripts.data.build_eval generate
-
-eval:
-	$(COMPOSE) exec backend python -m scripts.evaluate_rag --split test
-
-REPEAT ?= 1
-eval-agent:
-	$(COMPOSE) exec backend python -m scripts.evaluate_agent --repeat $(REPEAT)
-
-seed:
-	$(COMPOSE) exec backend python -m scripts.seed_company
-
-ingest:
-	$(COMPOSE) exec backend python -m scripts.ingest_corpus
-
-doctor:
-	$(COMPOSE) exec backend python -m scripts.doctor
+typecheck:
+	$(COMPOSE_DEV) run --rm --no-deps web npx tsc --noEmit
+	$(COMPOSE_DEV) run --rm --no-deps pi-agent npm run typecheck
 
 pi-doctor:
 	$(COMPOSE_DEV) run --rm --no-deps pi-agent npm run doctor
+
+# ---------- 评测 ----------
+preflight:
+	$(COMPOSE) exec backend python -m scripts.gym_preflight --domain $(D) --concurrency $(C)
+
+eval:
+	$(COMPOSE) exec backend python -m scripts.gym_eval --domain $(D) --limit $(N) --concurrency $(C) $(if $(M),--model $(M),)

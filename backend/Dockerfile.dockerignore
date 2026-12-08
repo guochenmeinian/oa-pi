@@ -1,9 +1,8 @@
-# backend 镜像的构建上下文是仓库根目录（为了带上 data/org），白名单方式只放行需要的目录
+# backend 镜像的构建上下文是仓库根目录，白名单方式只放行需要的目录（题目和种子库由 compose 挂载 ./data）
 *
 !backend/requirements.txt
 !backend/app
 !backend/scripts
-!data/org
 **/__pycache__
 **/*.pyc
 **/.DS_Store

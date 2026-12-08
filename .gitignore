@@ -26,15 +26,13 @@ out/
 backend/.env
 *.pem
 
-# Data / runtime（data/org 与 data/eval 纳入版本管理；原始仓库和语料可由脚本重建）
-data/raw/
+# Data / runtime：EnterpriseOps-Gym 数据是 CC-BY-NC，不进 git，make gym-data 重建
 data/external/
-data/corpus/
-# 入库缓存（向量 + LLM 元数据，scripts.build_index 生成）
-data/index/
+data/gym/*
+!data/gym/task_flags.json
+data/runs/
+data/chats/
 backend/logs/
-volumes/
-chroma_data/
 *.log
 
 # OS / IDE
@@ -44,3 +42,4 @@ chroma_data/
 
 # TypeScript 增量编译缓存
 *.tsbuildinfo
+data/gym/

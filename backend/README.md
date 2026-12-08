@@ -1,128 +1,52 @@
-# OA 助手后端（Python + FastAPI）
+# oa-gym-pi 后端
 
-企业 OA 员工助手的控制平面：员工用自然语言查询公司制度（GitLab Handbook 语料：报销、差旅、休假、福利、IT 设备、安全合规等）
-以及本人的 HR 数据（工资条、休假记录、下属、同事信息）。实现 L1 接入层（API）、L2 Harness 协同层、L3 Loop 进化层、L4 数据与检索层。
+FastAPI 控制平面：在 EnterpriseOps-Gym 环境里建库、发现工具、把一轮交给 pi 跑（Agent 循环只在 pi 里）、执行 pi 回调的工具、SQL 判分、保存记录。
+两种用法共用这一套：**对话**（一个会话一个库，多轮）和**评测**（一道题一个库，一轮，跑完判分删库）。
+不依赖数据库或向量库：
 
-## 目录结构
+- 运行记录是 `data/runs/<run_id>.json`，摘要追加在 `data/runs/index.jsonl`（列表、最近结果、`--resume` 只读它）。
+- 会话是 `data/chats/<id>.json`。
 
-```
-backend/
-├── app/
-│   ├── main.py              # FastAPI 入口 + lifespan + /metrics + 种子账号/字段回填
-│   ├── config.py            # 环境配置（LLM_* / DeepSeek / 中转站 / 存储 / Loop / 鉴权 / 审核）
-│   ├── deps.py              # 依赖装配（构建全局单例容器，含 auth / review_engine）
-│   ├── auth.py              # 鉴权：用户账号 + HMAC Token + 角色（employee/admin，能力由员工属性推导）
-│   ├── api/                 # L1 接入层
-│   │   ├── router.py        # 路由汇总
-│   │   ├── schemas.py       # 请求/响应模型
-│   │   ├── deps.py          # 鉴权依赖（get_optional_user / require_user / require_admin）
-│   │   └── routes/          # auth / chat / hr / documents / departments / feedback / memory / admin / internal / health
-│   ├── oa/                  # 企业 OA 领域：用户上下文与能力、HRService 数据权限、部门路由关键词、元问题、离线 ToolAgent
-│   ├── harness/             # L2 协同层
-│   │   ├── orchestrator.py  # 总调度：元问题 → Agent 循环 → Verifier → 重写/拒答；离线路径
-│   │   ├── agent_runner.py  # Function-calling Agent 循环（pi 运行时优先，失败回退 Python 原生循环）
-│   │   ├── toolkit.py       # 唯一工具注册表 + 权限白名单 + 工具执行（问答工具与 reflect 工具）
-│   │   ├── agent_prompt.py  # Agent 系统提示词（英文）与引用重编号
-│   │   ├── base.py          # Intent / Answer / Citation / Verification 类型
-│   │   └── agents/          # Intent / DeptRouter / Rewriter / Retrieval / Answer / Verifier / Feedback（结构化单步 Agent 与离线回退）
-│   ├── integrations/
-│   │   └── pi_runtime.py    # pi Agent Runtime 客户端（/v1/agent/run、/v1/agent/loop）
-│   ├── loop/                # L3 Loop 进化层
-│   │   ├── loop_engine.py   # Execute→Observe→Reflect→Adapt→Deploy（Reflect 走 reflect 工具的 Agent 循环）
-│   │   ├── skill_miner.py   # DBSCAN 聚类 + Skill 草稿 + 沙箱回测
-│   │   ├── default_skills.py # 3 条幂等可执行基线 Skill
-│   │   ├── skill_executor.py # workflow、灰度分桶和 outcome
-│   │   ├── hook_engine.py   # 事件响应钩子（如报销电脑 → Finance + IT）
-│   │   ├── rule_engine.py   # 硬约束规则
-│   │   └── feedback_collector.py
-│   ├── review/              # 人工审核 Loop（人在环中/环上/环外）
-│   │   └── review_engine.py # 自动出题 → 系统作答 → 审核单 → 累计正确率 → 渐进退出
-│   ├── memory/              # 事实平面 + 会话/情景/用户/组织/学习五个记忆平面 + 全局记忆（财年日历、术语表）
-│   ├── retrieval/           # L4 BM25 + 向量 + 混合检索 + 重排
-│   ├── pipeline/            # 文档解析 / 清洗 / 切片 / 元数据 / 索引 / 冲突检测
-│   ├── llm/                 # 通用 OpenAI 兼容 LLM / DeepSeek / 中转站客户端 + Embedding
-│   ├── storage/             # MongoDB / Redis / 统一存储(含内存回退)
-│   └── utils/               # 日志 / Prometheus 指标
-├── scripts/                 # seed_company（组织/员工/工资条/财年日历）/ ingest_corpus（Handbook 语料）/ 评测 / Worker / 自检
-├── tests/                   # 单元 + 端到端冒烟测试（conftest 强制离线配置）
-├── requirements.txt
-├── pyproject.toml
-└── Dockerfile
+## 接口
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/health` | 探活（模型是否配置、pi 是否启用、题目数） |
+| GET | `/api/v1/models` | 可选模型 |
+| GET | `/api/v1/gym/status` | 各 gym 服务是否在线 |
+| GET | `/api/v1/tasks?domain=&clean=1&q=` | 题目列表（带最近一次运行结果） |
+| GET | `/api/v1/tasks/{task_id}` | 题目详情：领域规则、指令、工具、检查 SQL |
+| POST | `/api/v1/runs/stream` | `{task_id, model?, tag?}` → SSE：`status` / `turn` / `tool_start` / `tool_end` / `verify` / `result` |
+| GET | `/api/v1/runs?task_id=&tag=` · `/api/v1/runs/{run_id}` | 运行记录摘要 / 完整轨迹 |
+| GET | `/api/v1/envs?domain=` | 对话可选的环境：某领域一套种子库 + 用户身份（214 套，取自题目里出现过的配置） |
+| GET · POST | `/api/v1/chats` | 会话列表 / 开会话 `{env_id \| task_id, model?}`：建库、发现工具 |
+| GET · DELETE | `/api/v1/chats/{id}` | 会话详情（消息、每轮的工具调用） / 删库删会话 |
+| POST | `/api/v1/chats/{id}/messages` | `{content, model?}` → SSE：`turn` / `tool_start` / `tool_end` / `message` / `error` |
+| POST | `/api/v1/chats/{id}/reset` | 删库重建，清空 Agent 上下文 |
+| POST | `/api/v1/chats/{id}/check` | 从题目开的会话：在当前库上跑这道题的检查 |
+| POST | `/api/v1/internal/tools/{name}` | pi-agent 回调（`X-Internal-Token`），按 `run_id`（会话里就是会话 id）找回 Episode 转发到 MCP |
+
+pi 回调要靠进程内的 `ACTIVE[run_id]` 找回 Episode，所以题目必须在后端服务进程里跑，`scripts/gym_eval.py` 因此是经 `/runs/stream` 跑的客户端。
+
+会话的库只活在后端进程里：后端重启后旧会话只能看，要继续得先“重置环境”。关闭后端时会删掉还活着的会话的库。
+
+## 一次运行记录（`data/runs/<run_id>.json`，节选）
+
+```jsonc
+{
+  "task_id": "task_20251212_194942_087_761f6b82_451ef3b7", "domain": "hr", "model": "turing/gpt-5.4-mini",
+  "passed": false, "checks_passed": 6, "checks_total": 7, "tool_calls": 8, "tool_errors": 0,
+  "checks": [{"name": "Verify User Deactivation", "passed": false, "expected": 1, "actual": 0, "how": "equals",
+              "lenient_passed": false, "error": ""}, "…"],
+  "calls": [{"seq": 1, "turn": 1, "tool": "get_user_using_name", "args": {"first_name": "Maria", "last_name": "Garcia"},
+             "ok": true, "ms": 28, "result": "{\"success\": true, \"user\": {\"user_id\": 7, …}}"}, "…"],
+  "answer": "Completed the verified actions …", "ms": 18800,
+  "tokens": {"prompt": 80164, "cache_read": 67584, "output": 1283},   // 每次模型调用的明细在 "usage"
+  "cost": null                                                         // MODEL_PRICES 里配了单价才有
+}
 ```
 
-## 环境要求
+## 配置
 
-- Docker（镜像内 Python 3.12；MongoDB 7.0、Redis 7 由 compose 提供，memory 模式可不起）
-
-## 运行
-
-只用 Docker，在仓库根目录：
-
-```bash
-make dev        # 后端挂载 backend/app，uvicorn --reload
-make test       # 容器内 pytest
-make sh         # 进入后端容器
-```
-
-可选依赖：Chroma 向量后端用 `--build-arg INSTALL_CHROMA=true` 构建镜像；OCR（paddleocr）体积大，按需加进 requirements.txt。
-
-## 环境变量（关键）
-
-| 变量 | 说明 |
-|---|---|
-| `LLM_PROVIDER` / `LLM_API_KEY` / `LLM_BASE_URL` / `LLM_MODEL` | 通用 OpenAI 兼容对话模型（如 Turing）；配置了 `LLM_API_KEY` 时优先于 DeepSeek，pi-agent 读取同一组变量 |
-| `DEEPSEEK_API_KEY` / `DEEPSEEK_BASE_URL` / `DEEPSEEK_MODEL` | 备选对话模型（未配置 `LLM_API_KEY` 时使用，默认 `deepseek-v4-flash`） |
-| `PI_AGENT_ENABLED` / `PI_AGENT_URL` / `INTERNAL_API_TOKEN` | pi Agent Runtime 开关、地址与内部接口令牌 |
-| `RELAY_API_KEY` / `RELAY_BASE_URL` | 中转站（OpenAI 兼容），用于 bge 等非 DeepSeek 模型 |
-| `EMBEDDING_PROVIDER` / `EMBEDDING_MODEL` | `relay`(`text-embedding-3-large`) / `local` / `hash` |
-| `STORAGE_MODE` | `mongo` / `memory` |
-| `LOOP_PHASE` | `human_in_loop` / `human_on_loop` / `human_out_of_loop` |
-| `AUTH_SECRET` | Token 签名密钥（生产务必修改） |
-| `REVIEW_QUESTION_COUNT` / `REVIEW_ACCURACY_THRESHOLD` / `REVIEW_MIN_SAMPLES` | 人工审核 Loop：出题数 / 退出阈值 / 最小样本 |
-
-## 运行与验证
-
-```bash
-make seed     # 种子数据（部门/员工/工资条/同义词/财年日历/默认规则），DEMO_SEED=true 时启动已自动执行
-make ingest   # 入库制度语料（需先按 ../data/README.md 构建数据）
-make index    # 预热入库缓存：1,081 篇核心语料的向量与 LLM 元数据写入 data/index/cache.sqlite3
-make test
-```
-
-其他脚本参数（如 `scripts.build_index --limit N / --bench 50`）在容器里跑：`make sh` 后 `python -m scripts.build_index --help`。
-
-## 关键设计说明
-
-1. **问答主链（配置了对话模型）**：元问题路由（问候 / 能力 / 身份，按用户工具白名单直答）→
-   Function-calling Agent 循环（`harness/agent_runner.py`）→ Verifier 用检索证据与工具返回核对 →
-   不通过带意见重写一次 → 仍不通过则拒答。系统提示词在 `harness/agent_prompt.py`（英文）。
-2. **单一工具注册表**：`harness/toolkit.py` 定义全部工具——问答工具 `search_policies` / `get_payslip` /
-   `list_time_off` / `list_direct_reports` / `find_employee` / `get_fiscal_calendar` / `lookup_glossary`，
-   Reflect 工具 `list_bad_cases` / `get_trace` / `propose_rule` / `propose_skill` / `propose_hook`。
-   工具白名单按用户能力（employee / manager / people_ops / admin）生成，数据级权限再由 `HRService` 与文档 ACL 校验
-   （例如员工只能查本人工资条，经理可查直属下属的休假）。
-3. **pi 执行面**：Agent 循环优先交给 pi（`POST /v1/agent/loop`，随请求下发 runId、系统提示词、消息与工具 JSON Schema）；
-   pi 执行工具时回调 `POST /api/v1/internal/tools/{name}`（带 run_id），由 Python 找回该次运行的权限上下文与证据库。
-   结构化单步 Agent（intent / rewrite / answer / verify）走 `POST /v1/agent/run`。pi 不可用时回退 Python 原生循环。
-4. **离线路径（未配置对话模型）**：规则 `ToolAgent`（`oa/tool_agent.py`）查 HR 数据；制度问题走
-   Intent → Hook → Rewrite → 混合检索 → 原文摘录（extractive RAG），系统不因模型不可用而崩溃。
-5. **混合检索**：BM25（jieba，中英文，倒排表）+ 向量（`text-embedding-3-large`/local/hash）RRF 融合 + 重排。
-   向量库为 numpy float32 矩阵（归一化行 + 部门编码掩码 + argpartition top-k）；`VECTOR_BACKEND=mongo` 时向量持久化在
-   Mongo、查询走进程内 numpy 缓存（`vector_meta.revision` 发现其它 Pod 写入后重载，间隔 `MONGO_VECTOR_REFRESH_SECONDS`）。
-   入库缓存（`INDEX_CACHE_ENABLED` / `INDEX_CACHE_DIR`，默认 `<repo>/data/index/`）：向量按 sha1(模型+维度+文本)、
-   元数据抽取 / 冲突判定按 sha1(提示词) 缓存；hash 回退向量和 LLM 失败默认值不写缓存。`DEMO_SEED=true` 启动时后台
-   入库全量核心语料（`DEMO_CORPUS_PER_DEPT=0`；>0 则每部门 N 篇演示子集），缓存预热后不再调用网关。
-6. **Loop 自进化**：反馈队列 → Reflect Agent 归因（调用 reflect 工具）→ Skill/Hook/Rule 提案（pending）→
-   人工审核 + 灰度 A/B → 失败自动回滚，按 `LOOP_PHASE` 控制人在环中/环上/环外。
-7. **统一存储抽象**：`DataStore` 接口 + Mongo/Memory 双实现，离线可跑、可测。
-8. **鉴权与角色**：登录签发带 `iat/exp` 的 HMAC Token；身份只从 Token 获取，能力由员工属性（是否有下属、所在部门等）推导。
-9. **人工审核 Loop**：新制度入库自动出题 → 系统作答 → 发部门管理员审核单 → 累计题库/反馈，
-   部门正确率超阈值且样本达标后进入 `human_out_of_loop`，并保留稳定抽检和错误回退。
-10. **可信记忆**：官方制度文档保持独立事实平面；`MemoryContextBuilder` 是记忆的唯一读取入口。
-    用户记忆在会话空闲后批量抽取，每条带原话和有效期，被取代时只标失效；组织 FAQ 必须回查 active 原始 chunk；
-    财年日历与术语表在全局记忆中。见 [`app/memory/README.md`](app/memory/README.md)。
-11. **可观测 Loop 作业**：手动 Loop 经 Redis Stream 异步执行，作业持续记录阶段进度并返回结构化报告。
-
-## API 文档
-
-启动后访问 http://localhost:8000/docs 。接口清单见 [../docs/api.md](../docs/api.md)。
+见 `app/config.py`。本地直接跑时依次读仓库根目录 `.env` 和 `backend/.env`（后者覆盖前者），compose 同样如此。gym 服务地址默认用题目里写的 `localhost:<port>`；容器里用 `GYM_URL_<服务名>`（compose 已设置），
+或 `GYM_HOST` 整体换主机。

@@ -4,9 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import { listModels, type ModelOption } from "@/lib/api";
 import styles from "./ModelPicker.module.css";
 
-/* 输入框右下角的模型切换：选择存在本地，随每次提问发给后端；后端不认识的模型会回到默认。 */
+/* 模型切换：选择存在本地，随每次运行发给后端；后端不认识的模型会回到默认。 */
 
-const KEY = "oa-pi.model";
+const KEY = "oa-gym.model";
 
 export function useModelChoice() {
   const [models, setModels] = useState<ModelOption[]>([]);

@@ -2,7 +2,7 @@
  * pi-agent service entry point.
  */
 import { loadConfig } from "./config.js";
-import { buildRuntime } from "./runtime.js";
+import { buildRuntime } from "./providers.js";
 import { buildApp } from "./server.js";
 
 async function main(): Promise<void> {
