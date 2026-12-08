@@ -149,33 +149,56 @@ def build(headcount: int, seed: int) -> None:
     ic_base = dict(IC_LEVELS)
     ent_by_country = {x["country"]: x for x in ENTITIES}
     comp, payslips, time_off = [], [], []
+    # 让每月工资条有真实的起伏：4 月调薪、3 月发上一财年奖金（财年 1 月 31 日结束）、技术岗值班补贴、偶尔的即时奖励、
+    # 美国 1 月起医保换新年度费率。用独立的随机数，不影响其它数据（员工、休假）的生成结果。
+    pay_rng = random.Random(seed + 2)
     for e in employees:
         ent = ent_by_country[e["country"]]
         base_usd = {"CEO": 450_000}.get(e["level"]) or ic_base.get(e["level"]) or MGMT_LEVELS[e["level"]]
         base_local = round(base_usd * ent["loc_factor"] * rng.uniform(0.9, 1.1) * ent["fx"], -2)
         k401 = e["country"] == "United States" and rng.random() < 0.7
+        tenured = e["hire_date"] < "2026-01-01"
+        raise_pct = round(pay_rng.uniform(0.02, 0.08), 3) if tenured and pay_rng.random() < 0.85 else 0.0
+        old_base = round(base_local / (1 + raise_pct), -2) if raise_pct else base_local
+        bonus_pct = pay_rng.uniform(0.04, 0.15) if e["hire_date"] < "2025-08-01" and pay_rng.random() < 0.75 else 0.0
+        # 工程 / IT / 安全 / 支持的个人贡献者轮值 on-call，按当月值班次数发补贴
+        on_call = (e["dept_id"] in {"dept_engineering", "dept_it", "dept_security", "dept_support"}
+                   and e["track"] == "ic" and pay_rng.random() < 0.6)
         comp.append({"emp_id": e["emp_id"], "currency": ent["currency"], "base_salary": base_local,
                      "pay_frequency": "monthly", "retirement_401k_rate": 0.04 if k401 else 0.0,
-                     "effective_date": max(e["hire_date"], "2026-01-01")})
-        daily = base_local / 260
+                     "effective_date": "2026-04-01" if raise_pct else max(e["hire_date"], "2026-01-01"),
+                     **({"previous_base_salary": old_base, "raise_pct": raise_pct} if raise_pct else {})})
         for month in MONTHS:
             if month < e["hire_date"][:7]:
                 continue
-            gross = round(base_local / 12, 2)
+            annual = base_local if month >= "2026-04" else old_base
+            earnings = {"base": round(annual / 12, 2)}
+            if month == "2026-03" and bonus_pct:
+                earnings["annual_bonus"] = round(old_base * bonus_pct, -1)
+            if on_call:
+                shifts = pay_rng.choice([0, 0, 1, 2, 2, 3, 4])
+                if shifts:
+                    earnings["on_call"] = round(shifts * 150 * ent["fx"], 2)
+            spot = pay_rng.random() < 0.04
+            if spot:
+                earnings["spot_bonus"] = round(pay_rng.choice([250, 500, 750, 1000]) * ent["fx"], -1)
+            gross = round(sum(earnings.values()), 2)
             unpaid_days = rng.choice([1, 2, 3]) if rng.random() < 0.05 else 0
-            unpaid = round(daily * unpaid_days, 2)
+            unpaid = round(annual / 260 * unpaid_days, 2)
+            bonus = earnings.get("annual_bonus", 0) + earnings.get("spot_bonus", 0)
             taxable = gross - unpaid
-            deductions = {"income_tax": round(taxable * ent["tax"], 2),
+            # 奖金按更高的边际税率扣税，所以发奖金的月份到手比例更低
+            deductions = {"income_tax": round((taxable - bonus) * ent["tax"] + bonus * (ent["tax"] + 0.1), 2),
                           "social_security": round(taxable * ent["social"], 2)}
             if e["country"] == "United States":
-                deductions["health_insurance"] = 250.0
+                deductions["health_insurance"] = 250.0 if month < "2026-01" else 268.0
                 if k401:
                     deductions["retirement_401k"] = round(taxable * 0.04, 2)
             if unpaid:
                 deductions["unpaid_leave"] = unpaid
             payslips.append({"emp_id": e["emp_id"], "period": month, "currency": ent["currency"],
-                             "gross": gross, "unpaid_leave_days": unpaid_days, "deductions": deductions,
-                             "net": round(gross - sum(deductions.values()), 2)})
+                             "earnings": earnings, "gross": gross, "unpaid_leave_days": unpaid_days,
+                             "deductions": deductions, "net": round(gross - sum(deductions.values()), 2)})
         for i in range(rng.randint(2, 6)):
             start = date(2026, 1, 5) + timedelta(days=rng.randint(0, 320))
             days = rng.choice([1, 1, 2, 3, 5, 10])

@@ -1,6 +1,7 @@
 """依赖装配：构建全局单例容器（LLM / 存储 / 检索 / Agents / Loop）。"""
 from __future__ import annotations
-from typing import Optional
+from datetime import date
+from typing import Callable, Optional
 
 from dataclasses import dataclass
 
@@ -33,7 +34,6 @@ from app.loop.skill_executor import SkillExecutor
 from app.loop.strategy_evaluator import StrategyEvaluator
 from app.memory.department import DepartmentMemory
 from app.memory.global_memory import GlobalMemory
-from app.memory.user import UserMemory
 from app.memory.working import WorkingMemory
 from app.memory.episodic import EpisodicMemory
 from app.memory.user_semantic import UserSemanticMemory
@@ -76,7 +76,6 @@ class Container:
     conflict_detector: ConflictDetector
     retrieval_agent: RetrievalAgent
     working_memory: WorkingMemory
-    user_memory: UserMemory
     dept_memory: DepartmentMemory
     global_memory: GlobalMemory
     episodic_memory: EpisodicMemory
@@ -106,6 +105,14 @@ class Container:
     tool_agent: ToolAgent
     business: BusinessService
     workflow: Workflow
+
+
+def business_clock(settings: Settings) -> Optional[Callable[[], date]]:
+    """OA_TODAY 设置时返回固定日期，否则 None（服务用系统时钟）。"""
+    if not settings.oa_today:
+        return None
+    fixed = date.fromisoformat(settings.oa_today)
+    return lambda: fixed
 
 
 def build_container(settings: Optional[Settings] = None) -> Container:
@@ -145,7 +152,6 @@ def build_container(settings: Optional[Settings] = None) -> Container:
     working_memory = WorkingMemory(
         session_store, ttl=settings.memory_session_ttl_seconds, max_history=settings.memory_max_recent_messages
     )
-    user_memory = UserMemory(store)
     dept_memory = DepartmentMemory(store, settings.memory_topic_retention_days)
     global_memory = GlobalMemory(store)
     episodic_memory = EpisodicMemory(
@@ -154,6 +160,9 @@ def build_container(settings: Optional[Settings] = None) -> Container:
     user_semantic_memory = UserSemanticMemory(
         store, settings.memory_user_retention_days, llm=llm, embeddings=embeddings,
         auto_extract=chat_llm_configured(settings) and not settings.dept_id,
+        full_recall_max=settings.memory_user_full_recall_max,
+        idle_seconds=settings.memory_extract_idle_seconds,
+        max_pending_turns=settings.memory_extract_max_pending_turns,
     )
     organization_memory = OrganizationMemory(store)
     indexer.organization_memory = organization_memory
@@ -218,7 +227,6 @@ def build_container(settings: Optional[Settings] = None) -> Container:
         settings=settings,
         store=store,
         working_memory=working_memory,
-        user_memory=user_memory,
         dept_memory=dept_memory,
         episodic_memory=episodic_memory,
         memory_context_builder=memory_context_builder,
@@ -254,7 +262,6 @@ def build_container(settings: Optional[Settings] = None) -> Container:
         conflict_detector=conflict_detector,
         retrieval_agent=retrieval_agent,
         working_memory=working_memory,
-        user_memory=user_memory,
         dept_memory=dept_memory,
         global_memory=global_memory,
         episodic_memory=episodic_memory,
@@ -282,8 +289,8 @@ def build_container(settings: Optional[Settings] = None) -> Container:
         job_queue=job_queue,
         hr=hr,
         tool_agent=tool_agent,
-        business=BusinessService(store),
-        workflow=Workflow(store),
+        business=BusinessService(store, today=business_clock(settings)),
+        workflow=Workflow(store, today=business_clock(settings)),
     )
     orchestrator.container = container  # 工具 handler 通过 container 访问 HR / 检索 / 存储
     loop_engine.container = container

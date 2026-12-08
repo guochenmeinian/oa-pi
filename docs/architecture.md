@@ -37,22 +37,28 @@
 5. MongoDB 保存共享向量、策略版本、实验分桶和执行结果；Redis Stream 承载入库、反馈与 Loop 作业。
 6. 手动 Loop 通过持久作业记录阶段进度和结构化结果；Web 自动轮询，而不是把入队 `job_id` 当成执行报告。
 
-## 4. 事实平面与五个记忆平面
+## 4. 事实与记忆
 
 ```text
-active documents/chunks（事实）
-          │
-          ▼
-MemoryContextBuilder
-  ├─ Redis 会话工作记忆
-  ├─ conversation_events/summaries 情景记忆
-  ├─ user_memory_items 用户语义记忆
-  ├─ org_memory_items 组织知识记忆
-  └─ Skills/Hooks/Rules/Experiments 程序性学习记忆
+active documents/chunks ── 事实平面：检索与引用的唯一来源
+                                        
+MemoryContextBuilder（唯一读取入口）
+  ├─ Redis 工作记忆 ────────────── 最近消息 / 实体 / chunk ID
+  ├─ conversation_summaries ────── 会话摘要
+  ├─ user_instructions ─────────── 用户写的回复偏好
+  ├─ user_memory_items ─────────── 用户长期记忆（≤30 条全量，否则向量召回）
+  └─ org_memory_items ──────────── 组织记忆（仅离线 RAG 路径）
+
+写入
+  每轮 ─ conversation_events 追加 + note_turn() 记进度（不调用 LLM）
+  会话空闲 30 分钟 / 攒够 10 轮 / Worker 每分钟兜底
+       └─ consolidate_session()：整段对话抽取 1 次 + 合并 0~1 次
+          → ADD / UPDATE（旧版本 superseded）/ INVALIDATE（标失效，留原话）
 ```
 
 官方事实权威最高。组织记忆只能帮助召回，系统必须重新验证其 `doc/chunk/version` 并把原始 chunk
-加入证据集；用户偏好和会话摘要不能成为制度引用。上下文使用情况写入 `memory_usage` 并关联 trace。
+加入证据集；用户记忆和会话摘要只影响理解与语气，不能成为制度引用。每轮实际注入的记忆写入 `memory_usage` 并关联 trace。
+细节见 [`backend/app/memory/README.md`](../backend/app/memory/README.md)。
 
 ## 5. 控制平面与执行平面
 

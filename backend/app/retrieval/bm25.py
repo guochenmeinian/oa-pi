@@ -1,9 +1,12 @@
 """BM25 关键词检索（jieba 中文分词 + 纯 Python 倒排表实现，无外部索引依赖）。"""
 from __future__ import annotations
 
+import asyncio
+import hashlib
 import heapq
 import math
 import re
+import time
 from collections import Counter
 from typing import Any, Optional
 
@@ -119,23 +122,60 @@ class BM25Index:
 
 
 class SharedBM25Index:
-    """从共享存储读取 active chunks 的无状态词法检索。"""
+    """多进程共享存储上的词法检索：索引缓存在进程内，存储里的文档变了才重建。
+
+    以前每次 search 都把全部 active chunks（约 2 万段）读出来重新分词建索引，一次 7–8 秒，
+    一次 search_policies 有 3–4 条 query 就要 30 多秒。现在用"active 文档清单 + chunk 总数"做指纹，
+    最多每 CHECK_SECONDS 秒对一次指纹；入库、归档、替换文档都会改变指纹，下次搜索自动重建。
+    只建一份全量索引，按部门检索时在打分后过滤（IDF 用全量语料，各部门口径一致）。
+    """
+
+    CHECK_SECONDS = 5.0
 
     def __init__(self, store, k1: float = 1.5, b: float = 0.75) -> None:
         self.store = store
         self.k1 = k1
         self.b = b
+        self._index: Optional[BM25Index] = None
+        self._fingerprint: Optional[str] = None
+        self._checked_at = 0.0
+        self._lock = asyncio.Lock()
 
     def index(self, docs: list[dict[str, Any]]) -> None:
-        return None
+        self.invalidate()
 
     def add(self, doc: dict[str, Any]) -> None:
-        return None
+        self.invalidate()
 
     def remove(self, doc_id: str) -> None:
-        return None
+        self.invalidate()
+
+    def invalidate(self) -> None:
+        """本进程改了语料时立即失效；其它进程改的靠指纹发现。"""
+        self._checked_at = 0.0
+        self._fingerprint = None
+
+    async def _current_fingerprint(self) -> str:
+        docs = await self.store.list_documents(status="active")
+        key = sorted(f"{d['_id']}:{d.get('version', '')}:{d.get('updated_at', '')}" for d in docs)
+        total = await self.store.count("chunks")
+        return hashlib.sha1(("|".join(key) + f"#{total}").encode()).hexdigest()
+
+    async def _ensure_index(self) -> BM25Index:
+        now = time.monotonic()
+        if self._index is not None and now - self._checked_at < self.CHECK_SECONDS:
+            return self._index
+        async with self._lock:
+            if self._index is not None and time.monotonic() - self._checked_at < self.CHECK_SECONDS:
+                return self._index
+            fingerprint = await self._current_fingerprint()
+            if self._index is None or fingerprint != self._fingerprint:
+                fresh = BM25Index(k1=self.k1, b=self.b)
+                fresh.index(await self.store.list_active_chunks(None))
+                self._index, self._fingerprint = fresh, fingerprint
+            self._checked_at = time.monotonic()
+            return self._index
 
     async def search(self, query: str, top_k: int = 10, dept_id: Optional[str] = None) -> list[dict[str, Any]]:
-        transient = BM25Index(k1=self.k1, b=self.b)
-        transient.index(await self.store.list_active_chunks(dept_id))
-        return transient.search(query, top_k=top_k, dept_id=dept_id)
+        index = await self._ensure_index()
+        return index.search(query, top_k=top_k, dept_id=dept_id)

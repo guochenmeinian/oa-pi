@@ -26,6 +26,12 @@ class WorkingMemory:
         ctx.setdefault("revision", 0)
         return ctx
 
+    async def restore(self, session_id: str, messages: list[dict[str, str]]) -> None:
+        """缓存过期后用持久化的对话事件重新填回最近几轮。"""
+        ctx = await self.get_context(session_id)
+        ctx["messages"] = messages[-self.max_history:]
+        await self.sessions.set_session(session_id, ctx, ttl=self.ttl)
+
     async def append_message(self, session_id: str, role: str, content: str) -> None:
         ctx = await self.get_context(session_id)
         ctx["messages"].append({"role": role, "content": content})

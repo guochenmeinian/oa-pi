@@ -41,7 +41,6 @@ from app.loop.loop_engine import LoopEngine
 from app.loop.rule_engine import RuleEngine
 from app.loop.skill_executor import SkillExecutor
 from app.memory.department import DepartmentMemory
-from app.memory.user import UserMemory
 from app.memory.working import WorkingMemory
 from app.memory.episodic import EpisodicMemory
 from app.memory.organization import OrganizationMemory
@@ -83,7 +82,6 @@ class Orchestrator:
         settings: Settings,
         store: DataStore,
         working_memory: WorkingMemory,
-        user_memory: UserMemory,
         dept_memory: DepartmentMemory,
         episodic_memory: EpisodicMemory,
         memory_context_builder: MemoryContextBuilder,
@@ -106,7 +104,6 @@ class Orchestrator:
         self.settings = settings
         self.store = store
         self.working_memory = working_memory
-        self.user_memory = user_memory
         self.dept_memory = dept_memory
         self.episodic_memory = episodic_memory
         self.memory_context_builder = memory_context_builder
@@ -125,7 +122,6 @@ class Orchestrator:
         self.dept_agent_client = dept_agent_client
         self.tool_agent = tool_agent
         self.pi_runtime = pi_runtime
-        self._background: set[asyncio.Task] = set()
         self.container: Any = None  # 由 build_container 注入，供工具 handler 访问 HR / 检索 / 存储
 
     async def answer(
@@ -176,7 +172,7 @@ class Orchestrator:
             effective_dept_ids = route.get("dept_ids") or None
 
         # 会话/情景记忆：append-only 记录用户输入，并构建第一阶段上下文。
-        previous = await self.working_memory.history(session_id)
+        previous = await self._session_history(session_id, user_id)
         if previous and previous[-1].get("role") == "assistant":
             # 同会话继续提问是一种弱负反馈，后续 Loop 会结合显式反馈共同判断。
             await self.loop_engine.feedback_collector.collect_implicit(
@@ -331,7 +327,7 @@ class Orchestrator:
         variant = {"tool_mode": self.settings.agent_tool_mode, "prompt_layout": self.settings.agent_prompt_layout,
                    **toolkit.AGENT_VARIANT.get()}
         run = toolkit.ToolRun(container=self.container, ctx=user_ctx, scope="assistant",
-                              dept_hint=list(dept_ids or []), extra_queries=skill_plan.queries,
+                              dept_hint=list(dept_ids or []), extra_templates=skill_plan.templates,
                               top_k=max(self.settings.hybrid_topk, skill_plan.top_k), session_id=session_id,
                               fixed_tools=variant["tool_mode"] == "fixed")
         run.variant = variant
@@ -362,12 +358,27 @@ class Orchestrator:
         return AgentContext(run=run, system=system, messages=messages, plan=plan, suggested=suggested,
                             matched_skills=matched_skills, skill_plan=skill_plan, memory=memory_context)
 
+    async def _session_history(self, session_id: str, user_id: str) -> list[dict[str, str]]:
+        """会话历史，以 conversation_events（Mongo，保留 90 天）为准。
+        工作记忆（Redis）有 TTL，过期后只会从下一句重新攒，模型就看不到更早问过什么；
+        所以每轮都从事件恢复最近几轮，并把工作记忆对齐。"""
+        cached = await self.working_memory.history(session_id)
+        kinds = {"user_message": "user", "assistant_message": "assistant"}
+        events = await self.episodic_memory.session_events(session_id, user_id)
+        durable = [{"role": kinds[e["type"]], "content": e.get("content", "")}
+                   for e in events if e.get("type") in kinds and e.get("content")]
+        if not durable:
+            return cached
+        if durable[-self.working_memory.max_history:] != cached:
+            await self.working_memory.restore(session_id, durable)
+        return durable  # 全量返回：history_messages 决定最近几轮原文、更早几轮截短
+
     # ---------- Agent 路径 ----------
     async def _answer_agentic(
         self, query: str, session_id: str, user_id: str, dept_ids: Optional[list[str]],
         external_memory_context: str, user_ctx: Optional[UserContext], started: float,
     ) -> dict[str, Any]:
-        previous = await self.working_memory.history(session_id)
+        previous = await self._session_history(session_id, user_id)
         if previous and previous[-1].get("role") == "assistant":
             await self.loop_engine.feedback_collector.collect_implicit(
                 session_id, user_id, query, previous[-1].get("content", ""), "follow_up",
@@ -696,13 +707,10 @@ class Orchestrator:
             citation_ids=[c.to_dict().get("doc_id", "") + ":" + str(c.to_dict().get("chunk_index", 0)) for c in answer.citations],
         )
 
-        # 用户记忆 / 部门热点；长期记忆抽取放后台，不拖慢回答
-        await self.user_memory.record_query(user_id, query, intent_type)
+        # 部门热点；用户长期记忆在会话空闲后批量抽取，这里只记进度
         semantic = getattr(self.container, "user_semantic_memory", None)
         if semantic is not None and semantic.auto_extract and answer.content:
-            task = asyncio.create_task(semantic.observe_turn(user_id, query, answer.content, session_id))
-            self._background.add(task)
-            task.add_done_callback(self._background.discard)
+            await semantic.note_turn(user_id, session_id)
         for dept_id in answer.dept_ids:
             await self.dept_memory.bump_hot_query(dept_id, query)
 

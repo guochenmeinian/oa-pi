@@ -19,7 +19,7 @@ GROUPS = {
     "组织与员工": "departments users employees compensation payslips time_off equity_grants onboarding_tasks",
     "申请与业务": "pending_actions requests expense_claims policy_limits budgets vendors assets systems access_grants it_tickets",
     "制度与检索": "documents chunks doc_relations vector_embeddings glossary faq_cache",
-    "对话与记忆": "conversation_events conversation_summaries user_profiles dept_memory global_memory user_memory_items org_memory_items memory_candidates memory_usage memory_audit memory_topics memory_sequences",
+    "对话与记忆": "conversation_events conversation_summaries dept_memory global_memory user_instructions user_memory_items memory_extraction_state org_memory_items memory_usage memory_audit memory_topics memory_sequences",
     "审核与改进": "review_orders test_questions traces feedback skills hooks rules strategy_versions strategy_executions strategy_proposals experiments",
     "后台任务": "async_jobs",
 }

@@ -124,12 +124,19 @@ def usage_summary(rows: list[dict[str, Any]]) -> dict[str, Any]:
             "hit_rate": round(hit / prompt, 3) if prompt else None}
 
 
-def history_messages(history: list[dict[str, Any]], limit: int = 6) -> list[dict[str, Any]]:
-    """Recent conversation turns as chat messages (the current user message is appended by the caller)."""
+def history_messages(history: list[dict[str, Any]], limit: int = 6, max_older: int = 16) -> list[dict[str, Any]]:
+    """会话历史转成对话消息（本轮问题由调用方追加）。
+    最近 limit 条保留原文；更早的也留在对话里（用户原话完整、回答截到 160 字），
+    这样聊长了模型仍知道会话最初在问什么，而 token 只多一点。"""
+    msgs = [m for m in history if m.get("role") in {"user", "assistant"} and m.get("content")]
+    recent, older = msgs[-limit:], msgs[:-limit][-max_older:]
     out = []
-    for m in history[-limit:]:
-        if m.get("role") in {"user", "assistant"} and m.get("content"):
-            out.append({"role": m["role"], "content": str(m["content"])[:1500]})
+    for m in older:
+        text = " ".join(str(m["content"]).split())
+        if m["role"] == "assistant" and len(text) > 160:
+            text = text[:160] + "…（已截断）"
+        out.append({"role": m["role"], "content": text[:600]})
+    out += [{"role": m["role"], "content": str(m["content"])[:1500]} for m in recent]
     return out
 
 

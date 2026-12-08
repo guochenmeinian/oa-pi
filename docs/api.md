@@ -116,9 +116,12 @@
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| GET | `/api/v1/memory/me` | 查看当前用户的 active 低敏长期记忆 |
-| POST | `/api/v1/memory/me` | 用户明确同意后写入偏好/资料；敏感字段拒绝 |
-| DELETE | `/api/v1/memory/me/{memory_id}` | 删除当前用户自己的记忆 |
+| GET | `/api/v1/memory/me` | 当前有效的长期记忆，含 `source.quote`（原话）、`valid_at`、`replaces`（更新了哪条） |
+| GET | `/api/v1/memory/me/history` | 已失效的记忆（`superseded` 被取代 / `invalidated` 被否定），最近 20 条 |
+| POST | `/api/v1/memory/me` | 让助手记住一句话（`{"text": "..."}`）；敏感内容拒绝 |
+| DELETE | `/api/v1/memory/me/{memory_id}` | 删除自己的记忆（不进入已失效列表） |
+| GET | `/api/v1/memory/me/settings` | 回复偏好与自动记忆开关 |
+| PUT | `/api/v1/memory/me/settings` | 修改回复偏好（≤1500 字）或开关 `auto_memory` |
 | GET | `/api/v1/memory/sessions/{session_id}/summary` | 查看本人会话摘要 |
 | GET | `/api/v1/memory/organization` | 管理员查看权限范围内组织记忆 |
 | POST | `/api/v1/memory/organization` | 发布带官方 source refs 的组织记忆 |

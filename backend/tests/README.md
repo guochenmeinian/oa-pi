@@ -25,8 +25,8 @@ make test T=tests/test_chunker.py  # 单文件
 | `test_department_agents.py` | 部门隔离/并行部分成功/共享向量 |
 | `test_job_queue.py` | Redis Stream 队列持久状态、running 阶段和进度回写 |
 | `test_memory_architecture.py` | 事实权威、五平面、来源/隔离/敏感性/TTL/删除/原子计数 |
-| `test_memory_migration.py` | 旧四层记忆迁移幂等性与无来源 FAQ 隔离 |
 | `test_memory_api.py` | 用户记忆 API、敏感字段拒绝和组织记忆管理权限 |
+| `test_user_memory.py` | 回复偏好、会话级批量抽取、原话校验、UPDATE/INVALIDATE 保留旧版本、空闲兜底、全量召回阈值 |
 | `test_pi_runtime.py` | pi Runtime 优先执行、本地降级、协议和启用条件 |
 | `test_document_versions.py` | 重复文件拒绝、同名文件替换（不留历史版本） |
 | `test_oa.py` | HRService 权限、ToolAgent 规划与拒答、检索 ACL 过滤、/hr 与 /org 接口 |

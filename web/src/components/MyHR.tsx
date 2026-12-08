@@ -17,6 +17,7 @@ const money = (cur: string, v: number) => `${cur} ${num(v)}`;
 const compact = (v: number) => (v >= 1e6 ? `${num(v / 1e6, 2)}M` : v >= 1e4 ? `${num(v / 1000, 1)}k` : num(v, 0));
 const label = (k: string) => k.replace(/_/g, " ");
 const initials = (name: string) => name.split(/\s+/).map(s => s[0]).join("").slice(0, 2).toUpperCase();
+const EARNINGS: Record<string, string> = { base: "基本工资", annual_bonus: "年度奖金", on_call: "值班补贴", spot_bonus: "即时奖励" };
 const MONTHS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"];
 const TYPE_LABELS: Record<string, string> = {
   vacation: "年假", sick: "病假", parental: "育儿假", public_holiday_swap: "公共假日调休", unpaid: "无薪假",
@@ -74,8 +75,16 @@ function PayChart({ slips, selected, onSelect }: { slips: Payslip[]; selected: s
 
 function Breakdown({ s }: { s: Payslip }) {
   const items = Object.entries(s.deductions).sort((a, b) => b[1] - a[1]);
+  const earn = Object.entries(s.earnings || {});
   return (
     <div className={styles.breakdown}>
+      {earn.length > 1 && earn.map(([k, v]) => (
+        <div key={k} className={styles.bdRow}>
+          <span>+ {EARNINGS[k] || label(k)}</span>
+          <div className={styles.bdTrack}><i className={styles.bdGross} style={{ width: `${Math.max(1.5, (v / s.gross) * 100)}%`, opacity: .55 }} /></div>
+          <b>{num(v)}</b>
+        </div>
+      ))}
       <div className={styles.bdRow}>
         <span>税前</span>
         <div className={styles.bdTrack}><i className={styles.bdGross} style={{ width: "100%" }} /></div>
@@ -162,7 +171,7 @@ export default function MyHR({ profile, onClose, onAsk }: { profile: EmployeePro
           </div>
           <button className={styles.close} onClick={onClose} aria-label="关闭">×</button>
         </header>
-        <div className={styles.roles}>{profile.roles.map(r => <em key={r}>{r}</em>)}<span>数据为合成数据</span></div>
+        <div className={styles.roles}>{profile.roles.map(r => <em key={r}>{r}</em>)}</div>
 
         <nav className={styles.tabs}>
           <button className={tab === "payslips" ? styles.active : ""} onClick={() => setTab("payslips")}><Icon name="file" size={15} />工资条</button>

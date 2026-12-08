@@ -38,6 +38,9 @@
 .list li button { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); width: 30px; height: 30px; border: 0; border-radius: 8px; background: transparent; color: var(--muted-2); display: grid; place-items: center; opacity: 0; transition: opacity .12s; }
 .list li:hover button, .list li button:focus-visible { opacity: 1; }
 .list li button:hover { color: var(--danger); background: var(--surface); }
+.list .quote { color: var(--muted); }
+.past summary { cursor: pointer; font-size: 13px; color: var(--muted); padding: 2px 0 8px; }
+.past .list p { color: var(--muted); }
 .list .empty { padding: 22px 14px; text-align: center; font-size: 13.5px; color: var(--muted-2); }
 .notice { display: flex; align-items: flex-start; gap: 7px; margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
 .notice svg { flex: none; margin-top: 2px; }

@@ -100,6 +100,8 @@ async def lifespan(app: FastAPI):
                         v,
                         {"doc_id": c["doc_id"], "dept_id": c["dept_id"], "chunk_index": c["chunk_index"]},
                     )
+            if hasattr(container.bm25, "_ensure_index"):  # 共享 BM25：启动时就建好进程内索引，第一位用户不用等
+                await container.bm25._ensure_index()
             logger.info("重建检索索引完成: %d chunks (BM25 + 向量)", len(chunks))
         else:
             logger.info("无已入库文档，跳过检索索引重建")

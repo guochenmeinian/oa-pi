@@ -58,7 +58,6 @@ class MongoDB:
             "time_off": [([("emp_id", 1), ("start", 1)], {})],
             "employees": [([("manager_id", 1)], {}), ([("dept_id", 1)], {})],
             "glossary": [([("canonical", 1)], {})],
-            "user_profiles": [],
             "strategy_versions": [([("artifact_id", 1), ("version", -1)], {})],
             "strategy_executions": [
                 ([("artifact_id", 1), ("group", 1), ("created_at", -1)], {}),
@@ -88,7 +87,10 @@ class MongoDB:
                 ([("source_doc_ids", 1)], {}),
                 ([("expires_at", 1)], {"expireAfterSeconds": 0}),
             ],
-            "memory_candidates": [([("status", 1), ("created_at", -1)], {})],
+            "memory_extraction_state": [
+                ([("last_turn_at", 1)], {}),
+                ([("expires_at", 1)], {"expireAfterSeconds": 0}),
+            ],
             "memory_usage": [([("memory_id", 1), ("created_at", -1)], {}), ([("trace_id", 1)], {})],
             "memory_audit": [([("actor_id", 1), ("created_at", -1)], {})],
             "memory_topics": [

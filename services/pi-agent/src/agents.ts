@@ -58,10 +58,21 @@ export interface ToolLoopResult {
 
 type AnyMsg = { role?: string; content?: unknown; usage?: Record<string, number>; toolName?: string; isError?: boolean };
 
+/** 拼接文本块。部分 OpenAI 兼容网关在流结束时会把整段文字再发一遍，
+ * 结果变成 "AB" + "AB"：重复的文本块和整段重复都去掉。 */
+function joinText(parts: string[]): string {
+  const seen = new Set<string>();
+  const kept = parts.filter((p) => { const k = p.trim(); if (!k) return true; if (seen.has(k)) return false; seen.add(k); return true; });
+  const s = kept.join("");
+  const t = s.trim();
+  const half = t.length / 2;
+  return Number.isInteger(half) && half > 0 && t.slice(0, half) === t.slice(half) ? t.slice(0, half) : s;
+}
+
 function textOf(content: unknown): string {
   if (typeof content === "string") return content;
   if (!Array.isArray(content)) return "";
-  return content.filter((c: { type?: string }) => c.type === "text").map((c: { text?: string }) => c.text ?? "").join("");
+  return joinText(content.filter((c: { type?: string }) => c.type === "text").map((c: { text?: string }) => c.text ?? ""));
 }
 
 /** Per-call usage from the agent's assistant messages (pi-ai fills usage from the provider response). */
@@ -95,11 +106,7 @@ function lastAssistantText(agent: Agent): string {
   for (let i = messages.length - 1; i >= 0; i--) {
     const m = messages[i] as { role?: string; content?: unknown };
     if (m.role === "assistant" && Array.isArray(m.content)) {
-      return m.content
-        .filter((c: { type?: string }) => c.type === "text")
-        .map((c: { text?: string }) => c.text ?? "")
-        .join("")
-        .trim();
+      return textOf(m.content).trim();
     }
   }
   return "";

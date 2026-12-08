@@ -54,8 +54,5 @@ class _MemStore:
     async def list_departments(self):
         return [{"_id": "dept_finance", "name": "Finance"}, {"_id": "dept_people", "name": "People Group"}]
 
-    async def get_user_profile(self, user_id):
-        return None
-
     async def list_glossary(self):
         return []

@@ -108,6 +108,8 @@ MongoDB、Redis、pi-agent 只在容器网络内可见。`DEMO_SEED=true`（默�
 | `LOGIN_MAX_ATTEMPTS` / `LOGIN_WINDOW_SECONDS` | 登录失败限流 | `5` / `300` |
 | `MEMORY_SESSION_TTL_SECONDS` | Redis 工作记忆 TTL | `1800` |
 | `MEMORY_EVENT_RETENTION_DAYS` / `MEMORY_SUMMARY_RETENTION_DAYS` | 情景事件/摘要保留期 | `90` / `180` |
+| `MEMORY_EXTRACT_IDLE_SECONDS` / `MEMORY_EXTRACT_MAX_PENDING_TURNS` | 会话空闲多久或攒够几轮后抽取用户记忆 | `1800` / `10` |
+| `MEMORY_USER_FULL_RECALL_MAX` | 用户记忆不超过这么多条时全部注入 | `30` |
 | `MONGO_INITDB_ROOT_USERNAME` / `MONGO_INITDB_ROOT_PASSWORD` | MongoDB 根账号（compose 初始化） | `oa_admin` / 强随机 |
 | `REDIS_PASSWORD` | Redis 口令（compose requirepass） | 强随机 |
 
@@ -138,17 +140,23 @@ make typecheck   # web 与 pi-agent
 
 ## 记忆与事实边界
 
-系统采用“一个独立事实平面 + 五个记忆平面”：
+制度文档（`documents/chunks`）是唯一的事实来源，不算记忆；回答里的制度引用只能来自它。记忆分几层：
 
-- `documents/chunks` 是最高权威事实源，不属于模型记忆；
-- Redis 会话工作记忆；
-- MongoDB 情景事件与摘要；
-- 可解释、可删除的用户语义记忆；
-- 带官方来源和部门权限的组织知识记忆；
-- Skills/Hooks/Rules/实验组成的程序性与学习记忆。
+| 层 | 存在哪 | 作用 |
+|---|---|---|
+| 工作记忆 | Redis，30 分钟 | 最近 10 条消息、实体、本轮检索到的 chunk ID |
+| 情景记忆 | `conversation_events` / `conversation_summaries` | 只追加的会话事件和摘要，也是自动记忆的原料 |
+| 用户记忆 | `user_instructions` / `user_memory_items` | 用户自己写的回复偏好 + 一句话一条的长期记忆 |
+| 组织记忆 | `org_memory_items` | 绑定官方来源的 FAQ / 流程提示，源文档失效即失效 |
+| 程序性记忆 | Skills / Hooks / Rules / 实验 | 改变下一轮的执行方式，支持灰度和回滚 |
 
-所有组织 FAQ 必须绑定 active 文档 chunk，源文档被删除或替换后自动失效。详见
-[`backend/app/memory/README.md`](backend/app/memory/README.md)。
+用户记忆的要点：
+
+- **会话结束后批量抽取**：会话空闲 30 分钟（或攒够 10 轮）后，对整段对话做一次抽取、按需一次合并，每轮回答不额外调用 LLM。
+- **带时效和来源**：每条记忆记下用户原话和成立时间；被新说法取代或否定时只标失效、不删除，用户在「个性化」面板里能看到依据。
+- **记忆少就全给**：不超过 30 条时全部放进上下文，超过才按向量相似度和权威等级召回。
+
+详见 [`backend/app/memory/README.md`](backend/app/memory/README.md)。
 
 ## 数据来源与许可
 

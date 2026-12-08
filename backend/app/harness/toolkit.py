@@ -55,7 +55,8 @@ class ToolRun:
     ctx: Optional[UserContext]
     scope: Scope = "assistant"
     dept_hint: list[str] = field(default_factory=list)
-    extra_queries: list[str] = field(default_factory=list)   # 命中 Skill 追加的检索 query
+    extra_queries: list[str] = field(default_factory=list)   # 命中 Skill 追加的检索 query（离线路径）
+    extra_templates: list[str] = field(default_factory=list)  # Skill 检索模板，{matter} 用模型的第一条检索词填
     top_k: int = 5
     run_id: str = field(default_factory=lambda: uuid.uuid4().hex)
     sources: list[dict[str, Any]] = field(default_factory=list)      # S1..Sn：制度证据（chunk）
@@ -134,7 +135,9 @@ async def _search_policies(run: ToolRun, args: dict[str, Any]) -> dict[str, Any]
     queries, expanded = await _expand_with_glossary(c.store, queries)
     valid = {d["_id"] for d in await c.store.list_departments()}
     depts = [d for d in (args.get("departments") or []) if d in valid] or run.dept_hint or None
-    all_queries = queries + [q for q in run.extra_queries if q not in queries]
+    # Skill 模板用模型写的英文检索词填，而不是用户的中文原话：语料是英文，原话只会稀释检索和相关性门槛
+    extra = [t.replace("{matter}", queries[0]) for t in run.extra_templates]
+    all_queries = list(dict.fromkeys(queries + extra))
     hits = await c.retrieval_agent.retrieve(all_queries, depts, top_k=run.top_k + 3, user_ctx=run.ctx)
     hits = filter_relevant(all_queries, hits)[: run.top_k]
     widened = False

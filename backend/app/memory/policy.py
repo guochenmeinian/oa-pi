@@ -9,6 +9,7 @@ AUTHORITY_WEIGHT = {
     "admin_approved": 0.9,
     "explicit_user": 0.8,
     "conversation_summary": 0.65,
+    "conversation": 0.65,          # 会话结束后自动抽取的用户记忆
     "inferred": 0.4,
 }
 

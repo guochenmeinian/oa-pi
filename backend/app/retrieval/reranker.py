@@ -1,7 +1,8 @@
 """重排序。
 
 优先级：
-1. RelayReranker —— 经中转站调用 bge-reranker-v2-m3（默认，需中转站 key）
+1. RelayReranker —— 经中转站调用 bge-reranker-v2-m3（需中转站 key，且中转站要提供该重排模型；
+   当前中转站的模型列表里没有任何 rerank 模型，调用会 400 并回退启发式）
 2. CrossEncoderReranker —— 本地 sentence-transformers（可选）
 3. HeuristicReranker —— 关键词重叠启发式（零成本回退）
 """
@@ -24,8 +25,15 @@ class Reranker:
         raise NotImplementedError
 
 
+RRF_MAX = 2.0 / 61  # BM25 和向量都排第一时的 RRF 分（RRF_K=60）
+
+
 class HeuristicReranker(Reranker):
-    """启发式重排：关键词重叠率 + 条款编号命中加权（零成本回退）。"""
+    """启发式重排：RRF 融合分 + 查询词覆盖率 + 条款编号命中（零成本回退）。
+
+    分数落在 0–1 附近，不同 query 的结果可以直接比较。以前的基础分用的是 c["score"]——
+    对 BM25 命中就是未归一化的原始分（常在 10–20），覆盖率那 0.3 几乎不起作用，向量一路也被忽略；
+    结果是只因为出现了 "business" 这种泛词，"Business Cards" 能排到 "Hotels" 前面。"""
 
     async def rerank(self, query: str, candidates: list[dict[str, Any]], top_k: int = 5) -> list[dict[str, Any]]:
         q_tokens = set(tokenize(query))
@@ -34,8 +42,8 @@ class HeuristicReranker(Reranker):
             c_tokens = set(tokenize(content))
             overlap = len(q_tokens & c_tokens) / max(len(q_tokens), 1)
             clause_hit = 1.0 if re.search(r"第[一二三四五六七八九十百0-9]+条", content) else 0.0
-            base = float(c.get("score", 0.0))
-            c["rerank_score"] = base + 0.3 * overlap + 0.2 * clause_hit
+            fused = min(float(c.get("_rrf", 0.0)) / RRF_MAX, 1.0)
+            c["rerank_score"] = 0.5 * fused + 0.5 * overlap + 0.1 * clause_hit
         ranked = sorted(candidates, key=lambda x: x.get("rerank_score", 0.0), reverse=True)
         return ranked[:top_k]
 

@@ -1,6 +1,5 @@
-"""四层记忆系统：工作记忆 / 用户记忆 / 部门记忆 / 全局记忆。"""
+"""记忆模块：工作 / 情景 / 用户 / 组织 / 程序性 / 全局记忆，统一由 MemoryContextBuilder 读取。见 README.md。"""
 from app.memory.working import WorkingMemory
-from app.memory.user import UserMemory
 from app.memory.department import DepartmentMemory
 from app.memory.global_memory import GlobalMemory
 from app.memory.episodic import EpisodicMemory
@@ -12,7 +11,7 @@ from app.memory.facts import FactPlane
 from app.memory.retention import MemoryRetentionManager
 
 __all__ = [
-    "WorkingMemory", "UserMemory", "DepartmentMemory", "GlobalMemory",
+    "WorkingMemory", "DepartmentMemory", "GlobalMemory",
     "EpisodicMemory", "UserSemanticMemory", "OrganizationMemory", "LearningMemory",
     "MemoryContext", "MemoryContextBuilder",
     "FactPlane",

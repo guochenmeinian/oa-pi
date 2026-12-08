@@ -1,4 +1,4 @@
-"""Redis Stream worker：处理异步文档入库、Loop 唤醒等作业。"""
+"""Redis Stream worker：处理异步文档入库、Loop 唤醒等作业，并定期整理空闲会话的用户记忆。"""
 from __future__ import annotations
 
 import asyncio
@@ -6,7 +6,9 @@ from pathlib import Path
 
 from app.config import get_settings
 from app.deps import build_container
-from app.utils.logging import setup_logging
+from app.utils.logging import get_logger, setup_logging
+
+logger = get_logger(__name__)
 
 
 async def process(container, job):
@@ -49,7 +51,15 @@ async def main():
         await container.mongo.connect()
     if hasattr(container.session_store, "connect"):
         await container.session_store.connect()
+    sweep_every, last_sweep = 60.0, 0.0
+    loop = asyncio.get_running_loop()
     while True:
+        if loop.time() - last_sweep >= sweep_every:
+            last_sweep = loop.time()
+            try:
+                await container.user_semantic_memory.sweep_idle()
+            except Exception:  # noqa: BLE001 — 记忆整理失败不影响作业处理
+                logger.exception("空闲会话记忆整理失败")
         for job in await container.job_queue.next_jobs():
             try:
                 result = await process(container, job)

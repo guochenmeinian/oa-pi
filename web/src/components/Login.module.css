@@ -202,3 +202,17 @@
   .footer { flex-wrap: wrap; gap: 10px 20px; }
   .footLinks { margin-left: 0; }
 }
+
+/* demo intro（点 oa-pi） */
+.intro { flex: 1; min-height: 0; padding: 18px clamp(18px, 5vw, 64px) 0; display: flex; flex-direction: column; align-items: center; text-align: center; animation: rise .35s cubic-bezier(.2, .7, .2, 1) both; }
+.intro h3 { margin: 0; font-size: 20px; letter-spacing: -.02em; }
+.intro > p { margin: 6px 0 20px; font-size: 14px; color: var(--soft); }
+.intro ul { list-style: none; margin: 0; padding: 0; width: min(460px, 100%); display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; text-align: left; }
+.intro li { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-top: 1px solid var(--line); }
+.intro li:first-child { border-top: 0; }
+.introIcon { width: 32px; height: 32px; flex: none; border-radius: 10px; background: #f3f3f1; color: var(--ink); display: grid; place-items: center; }
+.introText { flex: 1; min-width: 0; }
+.introText b { display: block; font-size: 14px; }
+.introText small { display: block; font-size: 12.5px; color: var(--soft); line-height: 1.5; }
+.intro li button { flex: none; height: 28px; padding: 0 11px; border-radius: 8px; border: 1px solid var(--line-2); background: var(--card); font-size: 12.5px; color: var(--ink); }
+.intro li button:hover { border-color: var(--ink); }

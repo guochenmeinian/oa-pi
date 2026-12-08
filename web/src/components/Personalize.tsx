@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { forgetMemory, memorySettings, myMemories, rememberForMe, saveMemorySettings, type UserMemoryItem } from "@/lib/api";
+import { forgetMemory, memoryHistory, memorySettings, myMemories, rememberForMe, saveMemorySettings, type UserMemoryItem } from "@/lib/api";
 import Icon from "./Icon";
 import styles from "./Personalize.module.css";
 
@@ -22,12 +22,16 @@ export default function Personalize({ onClose }: { onClose: () => void }) {
   const [saved, setSaved] = useState("");
   const [auto, setAuto] = useState(true);
   const [items, setItems] = useState<UserMemoryItem[]>([]);
+  const [past, setPast] = useState<UserMemoryItem[]>([]);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [flash, setFlash] = useState(false);
 
-  const load = () => myMemories().then(setItems).catch(() => undefined);
+  const load = () => {
+    myMemories().then(setItems).catch(() => undefined);
+    memoryHistory().then(setPast).catch(() => undefined);
+  };
   useEffect(() => {
     memorySettings().then(s => { setInstructions(s.instructions); setSaved(s.instructions); setAuto(s.auto_memory); }).catch(() => undefined);
     load();
@@ -100,11 +104,32 @@ export default function Personalize({ onClose }: { onClose: () => void }) {
             {items.map(m => (
               <li key={m._id}>
                 <p>{memoText(m)}</p>
-                <small>{m.source_type === "conversation" ? "从对话中记下" : "你让我记住的"}{when(m.last_confirmed_at || m.created_at) && ` · ${when(m.last_confirmed_at || m.created_at)}`}</small>
+                <small>
+                  {m.source_type === "conversation" ? (m.replaces ? "根据对话更新" : "从对话中记下") : "你让我记住的"}
+                  {when(m.valid_at || m.created_at) && ` · ${when(m.valid_at || m.created_at)}`}
+                </small>
+                {m.source_type === "conversation" && m.source?.quote && <small className={styles.quote}>你说：“{m.source.quote}”</small>}
+                {m.replaces && <small>原来是：{String(m.replaces.value)}</small>}
                 <button aria-label="删除这条记忆" onClick={() => remove(m._id)}><Icon name="trash" size={14} /></button>
               </li>
             ))}
           </ul>
+          {past.length > 0 && (
+            <details className={styles.past}>
+              <summary>已失效的记忆（{past.length}）</summary>
+              <ul className={styles.list}>
+                {past.map(m => (
+                  <li key={m._id}>
+                    <p>{memoText(m)}</p>
+                    <small>
+                      {when(m.invalid_at || undefined) && `${when(m.invalid_at || undefined)}起不再使用 · `}
+                      {m.status === "superseded" ? "已被新的说法取代" : m.invalid_source?.quote ? `你说：“${m.invalid_source.quote}”` : "对话中说明已不成立"}
+                    </small>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
           <p className={styles.notice}><Icon name="shield" size={13} />不会记住证件、健康、密码、薪资金额等信息；工资、假期这类数据每次都实时查询。</p>
         </section>
       </section>

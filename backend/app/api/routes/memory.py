@@ -18,6 +18,13 @@ async def my_memories(request: Request, user: dict = Depends(require_user)):
     return ApiResponse(data=[public_item(r) for r in rows])
 
 
+@router.get("/me/history", response_model=ApiResponse)
+async def my_memory_history(request: Request, user: dict = Depends(require_user)):
+    """已失效的记忆：被新说法取代或被否定的旧版本（用户自己删除的不在这里）。"""
+    rows = await request.app.state.container.user_semantic_memory.history(user["id"])
+    return ApiResponse(data=[public_item(r) for r in rows])
+
+
 @router.get("/me/settings", response_model=ApiResponse)
 async def my_memory_settings(request: Request, user: dict = Depends(require_user)):
     return ApiResponse(data=await request.app.state.container.user_semantic_memory.get_settings(user["id"]))

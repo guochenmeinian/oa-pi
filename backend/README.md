@@ -118,8 +118,9 @@ make test
 8. **鉴权与角色**：登录签发带 `iat/exp` 的 HMAC Token；身份只从 Token 获取，能力由员工属性（是否有下属、所在部门等）推导。
 9. **人工审核 Loop**：新制度入库自动出题 → 系统作答 → 发部门管理员审核单 → 累计题库/反馈，
    部门正确率超阈值且样本达标后进入 `human_out_of_loop`，并保留稳定抽检和错误回退。
-10. **可信记忆**：官方制度文档保持独立事实平面；`MemoryContextBuilder` 选择性注入五类记忆，
-    组织 FAQ 必须回查 active 原始 chunk，用户可查看和删除自己的低敏长期记忆；财年日历与术语表在全局记忆中。
+10. **可信记忆**：官方制度文档保持独立事实平面；`MemoryContextBuilder` 是记忆的唯一读取入口。
+    用户记忆在会话空闲后批量抽取，每条带原话和有效期，被取代时只标失效；组织 FAQ 必须回查 active 原始 chunk；
+    财年日历与术语表在全局记忆中。见 [`app/memory/README.md`](app/memory/README.md)。
 11. **可观测 Loop 作业**：手动 Loop 经 Redis Stream 异步执行，作业持续记录阶段进度并返回结构化报告。
 
 ## API 文档

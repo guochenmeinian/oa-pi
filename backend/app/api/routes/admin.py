@@ -355,14 +355,12 @@ async def system_insights(request: Request, user: dict = Depends(require_admin))
         summaries = [s for s in summaries if s.get("session_id") in session_ids]
 
     user_items = await store.find("user_memory_items")
-    candidates = await store.find("memory_candidates")
     org_items = await store.find("org_memory_items")
     topics = await store.find("memory_topics")
     usage = await store.find("memory_usage")
     if scope:
         # 部门管理员只看本部门/全局组织记忆，不暴露用户长期记忆统计。
         user_items = []
-        candidates = []
         org_items = [m for m in org_items if m.get("scope") == "global" or m.get("dept_id") == scope]
         topics = [m for m in topics if m.get("dept_id") == scope]
         usage = [m for m in usage if m.get("session_id") in session_ids]
@@ -390,7 +388,8 @@ async def system_insights(request: Request, user: dict = Depends(require_admin))
         "memory_planes": [
             {"key": "working", "name": "工作记忆", "count": len(session_ids), "detail": f"{len(session_ids)} 个活跃/可追溯会话", "store": "Redis · TTL"},
             {"key": "episodic", "name": "情景记忆", "count": len(events), "detail": f"{len(events)} 个事件 / {len(summaries)} 个摘要", "store": "MongoDB · Append-only"},
-            {"key": "user", "name": "用户语义记忆", "count": count_status(user_items, "active"), "detail": f"{len(candidates)} 个待确认候选" if not scope else "部门视角不展示用户隐私", "store": "MongoDB · Consent"},
+            {"key": "user", "name": "用户语义记忆", "count": count_status(user_items, "active"), "detail": (f"{sum(1 for m in user_items if m.get('status') == 'active' and m.get('source_type') == 'conversation')} 条自动记下 · "
+                       f"{sum(1 for m in user_items if m.get('status') in ('superseded', 'invalidated'))} 条已失效") if not scope else "部门视角不展示用户隐私", "store": "MongoDB · Consent"},
             {"key": "organization", "name": "组织知识记忆", "count": count_status(org_items, "active"), "detail": f"{len(org_items)} 条带来源知识", "store": "MongoDB · Source-bound"},
             {"key": "learning", "name": "程序性学习记忆", "count": len(skills) + len(hooks) + len(rules), "detail": f"{len(skills)} Skills · {len(hooks)} Hooks · {len(rules)} Rules", "store": "Versioned Policy"},
         ],
@@ -402,7 +401,7 @@ async def system_insights(request: Request, user: dict = Depends(require_admin))
         "governance": {
             "usage_records": len(usage),
             "stale_org_memory": count_status(org_items, "stale"),
-            "pending_candidates": count_status(candidates, "pending"),
+            "invalidated_user_memory": sum(1 for m in user_items if m.get("status") in ("superseded", "invalidated")),
         },
         "evolution": {
             "strategy_versions": len(versions), "executions": len(executions),

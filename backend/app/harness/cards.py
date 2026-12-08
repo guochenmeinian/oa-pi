@@ -19,6 +19,7 @@ LEAVE = {"vacation": "年假", "sick": "病假", "family": "家事假", "parenta
          "public_holiday_swap": "调休"}
 LEAVE_TONE = {"vacation": "accent", "sick": "warn", "family": "info", "parental": "ok", "unpaid": "quiet",
               "public_holiday_swap": "quiet"}
+EARNINGS = {"base": "基本工资", "annual_bonus": "年度奖金", "on_call": "值班补贴", "spot_bonus": "即时奖励"}
 DEDUCTIONS = {"income_tax": "个税", "social_security": "社保", "health_insurance": "医疗保险", "pension": "养老金",
               "national_insurance": "国民保险", "unpaid_leave": "无薪假扣款", "other": "其他"}
 BUDGET = {"travel": "差旅", "training": "培训", "events": "活动", "software": "软件", "hardware": "硬件",
@@ -88,6 +89,9 @@ def _compensation(args: dict[str, Any], r: dict[str, Any]) -> dict[str, Any]:
         {"kind": "bars", "items": [{"label": "构成", "value": money(r.get("gross"), cur),
                                      "max": float(r.get("gross") or 1), "segments": segs}],
          "legend": [{"label": f"{s['label']} {money(s['value'], cur)}", "tone": s["tone"]} for s in segs]},
+        *([{"kind": "note", "text": "税前含 " + "、".join(
+            f"{EARNINGS.get(k, k)} {money(v, cur)}" for k, v in (r.get("earnings") or {}).items() if k != "base")}]
+          if len(r.get("earnings") or {}) > 1 else []),
         *([{"kind": "note", "text": f"含无薪假 {r['unpaid_leave_days']} 天", "tone": "warn"}]
           if r.get("unpaid_leave_days") else [])]}
 

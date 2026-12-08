@@ -31,8 +31,7 @@ class IntentAgent:
     async def infer(self, query: str, user_id: str = "", memory_context: str = "") -> Intent:
         departments = await self.store.list_departments()
         dept_desc = ", ".join(f"{d['_id']}({d.get('name', '')})" for d in departments) or "dept_all(general)"
-        profile = await self.store.get_user_profile(user_id) or {}
-        profile_text = memory_context or str(profile)[:500]
+        profile_text = memory_context
 
         try:
             prompt = INTENT_PROMPT.format(departments=dept_desc, profile=profile_text[:2000], query=query)

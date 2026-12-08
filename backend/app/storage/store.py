@@ -27,7 +27,6 @@ COLLECTIONS = (
     "run_logs",
     "llm_calls",
     "glossary",
-    "user_profiles",
     "dept_memory",
     "global_memory",
     "faq_cache",
@@ -44,11 +43,11 @@ COLLECTIONS = (
     "conversation_summaries",
     "user_memory_items",
     "org_memory_items",
-    "memory_candidates",
     "memory_usage",
     "memory_audit",
     "memory_topics",
     "memory_sequences",
+    "memory_extraction_state",
     # 企业 OA 人事数据（scripts.seed_company 写入）
     "employees",
     "compensation",
@@ -227,12 +226,6 @@ class DataStore(ABC):
 
     async def upsert_glossary(self, entry: dict[str, Any]) -> None:
         await self.upsert("glossary", entry)
-
-    async def get_user_profile(self, user_id: str) -> Optional[dict[str, Any]]:
-        return await self.get("user_profiles", user_id)
-
-    async def upsert_user_profile(self, profile: dict[str, Any]) -> None:
-        await self.upsert("user_profiles", profile)
 
     # ---------- 用户 / 审核单 / 测试题库 ----------
     async def upsert_user(self, user: dict[str, Any]) -> None:

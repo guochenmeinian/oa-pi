@@ -28,6 +28,7 @@ backend/.env
 
 # Data / runtime（data/org 与 data/eval 纳入版本管理；原始仓库和语料可由脚本重建）
 data/raw/
+data/external/
 data/corpus/
 # 入库缓存（向量 + LLM 元数据，scripts.build_index 生成）
 data/index/

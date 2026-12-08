@@ -57,6 +57,11 @@ class Settings(BaseSettings):
     embedding_model: str = "text-embedding-3-large"
     embedding_dim: int = 3072
 
+    # ---- 业务日期 ----
+    # 冻结业务系统的"今天"（YYYY-MM-DD）。合成数据停在某一天，评测要用固定日期才能复现
+    # "上个月""这季度""下周三"这类相对时间的标准答案；留空 = 系统时钟。
+    oa_today: str = ""
+
     # ---- 存储 ----
     storage_mode: str = "mongo"  # mongo | memory
     mongodb_uri: str = "mongodb://localhost:27017"
@@ -132,6 +137,9 @@ class Settings(BaseSettings):
     memory_max_recent_messages: int = 10
     memory_context_max_chars: int = 6000
     memory_user_limit: int = 8
+    memory_user_full_recall_max: int = 30      # 用户记忆不超过这么多条时全部注入，不做向量召回
+    memory_extract_idle_seconds: int = 1800    # 会话空闲多久后做一次自动记忆抽取
+    memory_extract_max_pending_turns: int = 10  # 未抽取轮数达到这么多时不等空闲，立即抽取
     memory_org_limit: int = 8
 
     # ---- 鉴权 ----

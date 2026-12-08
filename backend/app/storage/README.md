@@ -12,11 +12,11 @@ MongoDB（motor 异步）+ Redis（redis.asyncio）+ 内存回退。
 ## 集合（对应技术方案 3.1 + 鉴权/审核扩展）
 
 `departments` / `documents` / `chunks` / `doc_relations` / `skills` / `hooks` / `rules` /
-`feedback` / `traces` / `glossary` / `user_profiles` / `dept_memory` / `global_memory` /
+`feedback` / `traces` / `glossary` / `dept_memory` / `global_memory` /
 `faq_cache` / `users` / `review_orders` / `test_questions` /
 `strategy_versions` / `strategy_executions` / `strategy_proposals` / `experiments` /
 `vector_embeddings` / `async_jobs` / `conversation_events` / `conversation_summaries` /
-`user_memory_items` / `org_memory_items` / `memory_candidates` / `memory_usage` /
+`user_instructions` / `user_memory_items` / `memory_extraction_state` / `org_memory_items` / `memory_usage` /
 `memory_audit` / `memory_topics` / `memory_sequences`
 
 其中：

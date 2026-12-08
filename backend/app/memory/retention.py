@@ -12,7 +12,7 @@ from app.storage.store import DataStore
 class MemoryRetentionManager:
     TTL_COLLECTIONS = (
         "conversation_events", "conversation_summaries", "user_memory_items",
-        "org_memory_items", "memory_topics",
+        "org_memory_items", "memory_topics", "memory_extraction_state",
     )
 
     def __init__(self, store: DataStore) -> None:
@@ -35,16 +35,17 @@ class MemoryRetentionManager:
         report: dict[str, int] = {}
         for collection in (
             "conversation_events", "conversation_summaries", "user_memory_items",
-            "memory_candidates", "memory_usage", "user_profiles", "user_instructions",
+            "memory_usage", "user_instructions",
+            "memory_extraction_state",
         ):
             rows = await self.store.find(collection, {"user_id": user_id})
             for row in rows:
                 await self.store.delete(collection, row["_id"])
             report[collection] = len(rows)
-        profile = await self.store.get("user_profiles", user_id)
-        if profile:
-            await self.store.delete("user_profiles", user_id)
-            report["user_profiles"] = max(report.get("user_profiles", 0), 1)
+        instructions = await self.store.get("user_instructions", user_id)   # 主键是 user_id
+        if instructions:
+            await self.store.delete("user_instructions", user_id)
+            report["user_instructions"] = max(report.get("user_instructions", 0), 1)
         sequences = await self.store.find("memory_sequences", {"user_id": user_id})
         for sequence in sequences:
             await self.store.delete("memory_sequences", sequence["_id"])

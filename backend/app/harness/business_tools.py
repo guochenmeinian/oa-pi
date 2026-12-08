@@ -249,8 +249,7 @@ async def _get_policy_limits(run, a):
 async def _get_expenses(run, a):
     res = await _biz(run).list_my_expenses(run.ctx, a.get("status") or None, a.get("category") or None,
                                            a.get("since") or None)
-    import datetime as _dt  # noqa: PLC0415
-    res["growth_fund_used_this_year_usd"] = await _wf(run).training_used(run.ctx.emp_id, _dt.date.today().year)
+    res["growth_fund_used_this_year_usd"] = await _wf(run).training_used(run.ctx.emp_id, _wf(run).today().year)
     return res
 
 
@@ -340,7 +339,7 @@ BUSINESS_TOOLS: list[ToolSpec] = [
                    "type": _enum("vacation", "sick", "family", "parental", "unpaid", "public_holiday_swap",
                                  desc="Only filters the records list")}),
              "time_off:self", "assistant", _get_time_off, gated=True),
-    ToolSpec("get_compensation", "Pay data. what=payslip: a monthly payslip (gross, itemised deductions, net, "
+    ToolSpec("get_compensation", "Pay data. what=payslip: a monthly payslip (earnings: base / annual bonus / on-call / spot bonus, gross, itemised deductions, net, "
              "currency; latest if no period). what=equity: stock option / RSU grants and vesting. Self only; "
              "People Ops may look up anyone; managers may not read their reports' pay.",
              _obj({"what": _enum("payslip", "equity"), "period": {"type": "string", "description": "YYYY-MM"},

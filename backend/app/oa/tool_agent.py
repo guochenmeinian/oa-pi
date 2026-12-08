@@ -145,7 +145,9 @@ class ToolAgent:
         cur = slip["currency"]
         deductions = ", ".join(f"{k.replace('_', ' ')} {cur} {v:,.2f}" for k, v in slip["deductions"].items())
         unpaid = f" Includes {slip['unpaid_leave_days']} day(s) of unpaid leave." if slip["unpaid_leave_days"] else ""
-        return (f"{emp.get('name', slip['emp_id'])} — payslip {slip['period']}: gross {cur} {slip['gross']:,.2f}; "
+        extra = {k: v for k, v in (slip.get("earnings") or {}).items() if k != "base"}
+        earned = (" (" + ", ".join(f"{k.replace('_', ' ')} {cur} {v:,.2f}" for k, v in extra.items()) + ")") if extra else ""
+        return (f"{emp.get('name', slip['emp_id'])} — payslip {slip['period']}: gross {cur} {slip['gross']:,.2f}{earned}; "
                 f"deductions: {deductions}; net pay {cur} {slip['net']:,.2f}.{unpaid}")
 
     async def _list_time_off(self, ctx: UserContext, emp_id: Optional[str] = None, year: Optional[int] = None,

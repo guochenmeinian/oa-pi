@@ -18,6 +18,7 @@ def _now() -> str:
 class SkillPlan:
     queries: list[str]
     top_k: int
+    templates: list[str] = field(default_factory=list)  # 原始检索模板（含 {matter}），agent 路径用模型写的检索词来填
     instructions: list[str] = field(default_factory=list)
     treatment_skills: list[dict[str, Any]] = field(default_factory=list)
     execution_ids: list[str] = field(default_factory=list)
@@ -71,6 +72,8 @@ class SkillExecutor:
             if kind == "retrieve":
                 template = str(params.get("query") or query)
                 plan.queries.append(template.replace("{matter}", query))
+                if template.strip() not in {"{matter}", query}:  # 只是原问题本身的不算模板
+                    plan.templates.append(template)
                 plan.top_k = max(plan.top_k, int(params.get("top_k", plan.top_k)))
             elif kind == "generate":
                 template = params.get("template")

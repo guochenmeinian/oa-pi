@@ -35,8 +35,6 @@ async def submit_feedback(body: FeedbackRequest, request: Request, user: dict = 
         metrics.record_adoption("up")
     elif body.signal == "down":
         metrics.record_adoption("down")
-    # 更新用户记忆
-    await container.user_memory.record_feedback(user["id"], body.signal, body.query)
     if body.signal in {"down", "correction"}:
         await container.job_queue.enqueue("feedback_received", {"feedback_user": user["id"]})
     return ApiResponse(data={"received": body.signal})

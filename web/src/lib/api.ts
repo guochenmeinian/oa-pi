@@ -244,6 +244,7 @@ export interface Payslip {
   period: string;
   currency: string;
   gross: number;
+  earnings?: Record<string, number>;
   deductions: Record<string, number>;
   net: number;
   unpaid_leave_days: number;
@@ -405,7 +406,7 @@ export interface SystemInsights {
     relations: number;
     conflicts: number;
   };
-  governance: { usage_records: number; stale_org_memory: number; pending_candidates: number };
+  governance: { usage_records: number; stale_org_memory: number; invalidated_user_memory: number };
   evolution: {
     strategy_versions: number;
     executions: number;
@@ -420,13 +421,23 @@ export interface SystemInsights {
   }>;
 }
 
+export interface MemorySource { session_id?: string; quote?: string; said_at?: string }
+
 export interface UserMemoryItem {
   _id: string;
   key: string;
   value: unknown;
   category: string;
+  kind?: string;
+  status?: "active" | "superseded" | "invalidated";
   source_type?: string;
+  source?: MemorySource;
+  /** 这条更新了哪条旧记忆 */
+  replaces?: { id: string; value: unknown };
   revision?: number;
+  valid_at?: string;
+  invalid_at?: string | null;
+  invalid_source?: MemorySource;
   created_at?: string;
   last_confirmed_at?: string;
   expires_at?: string;
@@ -597,11 +608,12 @@ export type StreamEvent = (
 export async function askQuestionStream(
   payload: { query: string; session_id: string | null; dept_ids: string[] | null; model?: string | null },
   onEvent: (e: StreamEvent) => void,
+  signal?: AbortSignal,
 ): Promise<ChatResult> {
   const headers: Record<string, string> = { "Content-Type": "application/json", Accept: "text/event-stream" };
   const token = getToken();
   if (token) headers["Authorization"] = `Bearer ${token}`;
-  const resp = await fetch("/api/v1/chat/stream", { method: "POST", headers, body: JSON.stringify(payload) });
+  const resp = await fetch("/api/v1/chat/stream", { method: "POST", headers, body: JSON.stringify(payload), signal });
   if (!resp.ok || !resp.body) {
     if (resp.status === 401 || resp.status === 403) throw new Error(`HTTP ${resp.status}`);
     return askQuestion(payload);
@@ -610,8 +622,23 @@ export async function askQuestionStream(
   const decoder = new TextDecoder();
   let buf = "";
   let result: ChatResult | null = null;
+  // 后端每 15 秒至少发一次心跳；60 秒什么都没收到，说明连接已断（例如后端重启），别让界面一直转圈
+  const IDLE_MS = 60_000;
   for (;;) {
-    const { value, done } = await reader.read();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const idle = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error("连接中断，请重试")), IDLE_MS);
+    });
+    let chunk: ReadableStreamReadResult<Uint8Array>;
+    try {
+      chunk = await Promise.race([reader.read(), idle]);
+    } catch (e) {
+      reader.cancel().catch(() => undefined);
+      throw e;
+    } finally {
+      clearTimeout(timer);
+    }
+    const { value, done } = chunk;
     if (done) break;
     buf += decoder.decode(value, { stream: true });
     let idx: number;
@@ -903,6 +930,11 @@ export async function createDepartment(payload: {
 
 export async function myMemories(): Promise<UserMemoryItem[]> {
   return request<UserMemoryItem[]>("/api/v1/memory/me");
+}
+
+/** 已失效的记忆：被新说法取代或被否定的旧版本 */
+export async function memoryHistory(): Promise<UserMemoryItem[]> {
+  return request<UserMemoryItem[]>("/api/v1/memory/me/history");
 }
 
 export async function memorySettings(): Promise<MemorySettings> {

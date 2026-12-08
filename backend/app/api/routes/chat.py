@@ -1,6 +1,7 @@
 """对话接口：非流式 + SSE 流式 + 会话历史。"""
 from __future__ import annotations
 
+import asyncio
 import json
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -56,6 +57,9 @@ async def chat(req: ChatRequest, request: Request, ctx: UserContext = Depends(re
     return ApiResponse(data=result)
 
 
+HEARTBEAT_SECONDS = 15
+
+
 @router.post("/stream")
 async def chat_stream(req: ChatRequest, request: Request, ctx: UserContext = Depends(require_user_context)):
     container = request.app.state.container
@@ -63,16 +67,38 @@ async def chat_stream(req: ChatRequest, request: Request, ctx: UserContext = Dep
     _apply_options(req, container.settings)
 
     async def event_stream():
-        _apply_options(req, container.settings)  # 流式响应在另一个上下文里迭代，这里再设一次
+        # 生产者把事件放进队列；队列 15 秒没动静就发一行 SSE 注释当心跳，
+        # 前端据此区分"还在跑"和"连接已断"（后端重启时代理可能不关浏览器那头的连接）。
+        queue: asyncio.Queue = asyncio.Queue()
+        end = object()
+
+        async def produce() -> None:
+            _apply_options(req, container.settings)  # 流式响应在另一个上下文里迭代，这里再设一次
+            try:
+                async for event in container.orchestrator.answer_events(
+                    req.query, session_id=req.session_id or "", user_id=ctx.user_id, dept_ids=req.dept_ids, user_ctx=ctx,
+                ):
+                    await queue.put(f"data: {json.dumps(event, ensure_ascii=False, default=str)}\n\n")
+            except Exception as exc:  # noqa: BLE001
+                logger.exception("chat stream failed")
+                await queue.put(f"data: {json.dumps({'type': 'error', 'message': str(exc)}, ensure_ascii=False)}\n\n")
+            await queue.put(end)
+
+        task = asyncio.create_task(produce())
         try:
-            async for event in container.orchestrator.answer_events(
-                req.query, session_id=req.session_id or "", user_id=ctx.user_id, dept_ids=req.dept_ids, user_ctx=ctx,
-            ):
-                yield f"data: {json.dumps(event, ensure_ascii=False, default=str)}\n\n"
-        except Exception as exc:  # noqa: BLE001
-            logger.exception("chat stream failed")
-            yield f"data: {json.dumps({'type': 'error', 'message': str(exc)}, ensure_ascii=False)}\n\n"
-        yield "data: [DONE]\n\n"
+            while True:
+                try:
+                    item = await asyncio.wait_for(queue.get(), timeout=HEARTBEAT_SECONDS)
+                except asyncio.TimeoutError:
+                    yield ": ping\n\n"
+                    continue
+                if item is end:
+                    break
+                yield item
+            yield "data: [DONE]\n\n"
+        finally:
+            if not task.done():
+                task.cancel()
 
     return StreamingResponse(event_stream(), media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"})

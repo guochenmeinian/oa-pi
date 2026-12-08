@@ -19,6 +19,7 @@
 | pi Agent Runtime | `integrations/pi_runtime.py`、`services/pi-agent/src/server.ts` | 已完成 | 统一 `/v1/agent/run`、内部鉴权、白名单工具和 Python 降级 |
 | Loop 异步作业可视化 | `backend/app/api/routes/admin.py`、`backend/app/storage/job_queue.py`、`web/src/components/admin/LoopPanel.tsx` | 旧前端只显示入队 `job_id` | 增加阶段进度、历史作业、结构化结果和策略前后差异 |
 | 可执行基线 Skill | `loop/default_skills.py`、`loop/skill_executor.py` | 初始 Skill 列表为空，无法演示 | 幂等种子化三条真实 workflow，并保存版本、分桶和指标 |
+| 用户记忆：会话级抽取、时效与来源、全量召回 | `app/memory/user_semantic.py`、`prompts/memory/`、`scripts/async_worker.py`、`web/src/components/Personalize.tsx` | 记忆 README 写的是每轮抽取、无时效 | 重写记忆 README，更新根 README、架构、API、后端与测试说明（2026-12-07）；删除只写不读的 `user_profiles`、无调用方的 `memory_candidates`、旧版迁移脚本与定时 Worker（2026-12-08） |
 | 前端三角色与记忆/实验视图 | `web/src/components/` | 旧页面功能分散、核心平面不可见 | 新增角色化控制台、`InsightsPanel`、个人记忆和权限一致展示 |
 
 审计规则：新模块必须在模块 README、`docs/architecture.md`、必要的 API/部署文档中至少各有一个可追溯入口；接口请求模型以 FastAPI schema 为准。

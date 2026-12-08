@@ -321,6 +321,9 @@ export default function Chat({ user, onLogout, onSwitch }: { user: User; onLogou
     return () => window.removeEventListener("keydown", onKey);
   }, [startNewChat]);
 
+  const abortRef = useRef<AbortController | null>(null);
+  const stop = useCallback(() => abortRef.current?.abort(), []);
+
   const send = useCallback(async (forced?: string) => {
     const query = (forced ?? input).trim();
     if (!query || busy) return;
@@ -335,10 +338,12 @@ export default function Chat({ user, onLogout, onSwitch }: { user: User; onLogou
       return last >= 0 && m[last].role === "assistant" ? [...m.slice(0, last), fn(m[last])] : m;
     });
     const events: StreamEvent[] = [];
+    const controller = new AbortController();
+    abortRef.current = controller;
     try {
       const r = await askQuestionStream({ query, session_id: sid, dept_ids: null, model }, e => {
         if (e.type !== "result") { events.push(e); patch(x => ({ ...x, events: [...events] })); }
-      });
+      }, controller.signal);
       const finalSid = r.session_id || sid;
       setSessionId(finalSid); setActiveSession(finalSid);
       patch(x => ({
@@ -351,9 +356,10 @@ export default function Chat({ user, onLogout, onSwitch }: { user: User; onLogou
       latestUnratedRef.current = { query, answer: r.answer };
       refreshSessions();
     } catch (e) {
+      const stopped = controller.signal.aborted;
       patch(x => ({ ...x, pending: false, error: true, elapsed: Date.now() - t0,
-        content: `请求失败：${e instanceof Error ? e.message : String(e)}` }));
-    } finally { setBusy(false); }
+        content: stopped ? "已停止回答" : `请求失败：${e instanceof Error ? e.message : String(e)}` }));
+    } finally { abortRef.current = null; setBusy(false); }
   }, [input, busy, sessionId, refreshSessions, model]);
 
   /** 确认 / 放弃待确认单。结果按 action id 记在 actionState，卡片据此切换状态。 */
@@ -646,7 +652,9 @@ export default function Chat({ user, onLogout, onSwitch }: { user: User; onLogou
                 onKeyDown={onComposerKey} />
             </div>
             <ModelPicker models={models} value={model} onChange={chooseModel} disabled={busy} />
-            <button className={styles.sendBtn} aria-label="发送" onClick={() => send()} disabled={busy || !input.trim()}><Icon name="send" size={17} /></button>
+            {busy
+              ? <button className={styles.sendBtn} aria-label="停止回答" title="停止" onClick={stop}><Icon name="stop" size={15} /></button>
+              : <button className={styles.sendBtn} aria-label="发送" onClick={() => send()} disabled={!input.trim()}><Icon name="send" size={17} /></button>}
           </div>
           <p className={styles.footnote}>制度来自 GitLab 公开手册。Enter 发送 · Tab 采用推荐 · / 指令</p>
         </footer>

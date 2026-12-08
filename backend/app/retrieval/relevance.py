@@ -2,7 +2,9 @@
 
 混合检索总会返回 top-k；向量回退到 hash 或问题本身不在语料覆盖范围时，top-k 可能全是无关条款。
 回答前先过一道词面门槛：问题（含改写后的各条 query）的实词至少要在 chunk 里出现一个，
-且至少有一条证据覆盖问题实词的三分之一，否则视为没有依据，交给拒答逻辑。
+且至少有一条证据覆盖"某一条 query"实词的三分之一，否则视为没有依据，交给拒答逻辑。
+门槛按单条 query 计算：多条 query 的词合在一起算会把门槛越抬越高（例如再追加一条中文原问题，
+英文段落永远凑不够），召回明明对了也会被整体判成"没找到"。
 """
 from __future__ import annotations
 
@@ -50,17 +52,17 @@ def terms(text: str) -> set[str]:
 
 def filter_relevant(queries: Iterable[str], chunks: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """返回通过门槛的 chunks（保持原顺序）；整体不达标时返回空列表。"""
-    q_terms: set[str] = set()
-    for q in queries:
-        q_terms |= terms(q)
-    if not q_terms:
+    per_query = [t for t in (terms(q) for q in queries) if t]
+    if not per_query:
         return []
-    need = max(1, math.ceil(len(q_terms) / 3))
-    kept, best = [], 0
+    q_terms = set().union(*per_query)
+    kept, passed = [], False
     for c in chunks:
-        overlap = len(q_terms & terms(c.get("content", "")))
+        c_terms = terms(c.get("content", ""))
+        overlap = len(q_terms & c_terms)
         c["term_overlap"] = overlap
-        best = max(best, overlap)
         if overlap >= 1:
             kept.append(c)
-    return kept if best >= need else []
+        if not passed:
+            passed = any(len(t & c_terms) >= max(1, math.ceil(len(t) / 3)) for t in per_query)
+    return kept if passed else []

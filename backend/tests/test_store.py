@@ -28,7 +28,7 @@ async def test_mongo_increment_omits_conflicting_parent_default() -> None:
     store = MongoStore(mongo)  # type: ignore[arg-type]
 
     await store.increment(
-        "user_profiles", "eva.rossi", "prefs.intent_counts.process_guide", 1,
+        "memory_topics", "eva.rossi", "prefs.intent_counts.process_guide", 1,
         {"user_id": "eva.rossi", "role": "employee", "prefs": {}, "feedback_counts": {}},
     )
 
@@ -45,7 +45,7 @@ async def test_mongo_increment_keeps_non_overlapping_defaults() -> None:
     mongo = _Mongo()
     store = MongoStore(mongo)  # type: ignore[arg-type]
 
-    await store.increment("user_profiles", "eva.rossi", "query_count", 1, {"prefs": {}})
+    await store.increment("memory_topics", "eva.rossi", "query_count", 1, {"prefs": {}})
 
     assert mongo.target.update == {
         "$inc": {"query_count": 1},

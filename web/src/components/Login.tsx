@@ -92,6 +92,32 @@ function Profile({ onClose }: { onClose: () => void }) {
   );
 }
 
+/* 点 oa-pi：像 toki 一样先介绍它能做什么，每项可以直接看对应的例子 */
+const SKILLS: { icon: IconName; title: string; text: string; demo?: number }[] = [
+  { icon: "file", title: "问公司制度", text: "休假、报销、出差、福利，答案附手册原文。", demo: 0 },
+  { icon: "database", title: "查自己的人事数据", text: "工资条、年假余额、审批进度，实时查询。", demo: 1 },
+  { icon: "check", title: "帮你办事", text: "请假、报销、申请权限，先给你确认再提交。" },
+  { icon: "shield", title: "守住权限", text: "别人的工资条不会给你看，经理也看不到下属工资。", demo: 2 },
+];
+
+function Intro({ onTry }: { onTry: (i: number) => void }) {
+  return (
+    <div className={styles.intro}>
+      <h3>你好，我是 oa-pi</h3>
+      <p>公司里的事都可以问我。我会按你的身份决定能答什么。</p>
+      <ul>
+        {SKILLS.map(k => (
+          <li key={k.title}>
+            <span className={styles.introIcon}><Icon name={k.icon} size={15} /></span>
+            <span className={styles.introText}><b>{k.title}</b><small>{k.text}</small></span>
+            {k.demo !== undefined && <button onClick={() => onTry(k.demo!)}>看例子</button>}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function Demo() {
   const ref = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
@@ -100,6 +126,7 @@ function Demo() {
   const [step, setStep] = useState(0);
   const [auto, setAuto] = useState(true);
   const [about, setAbout] = useState(false);
+  const [me, setMe] = useState(false);
   const c = CONVOS[active];
   const total = c.steps.length + 2; // 问题 + 步骤 + 答案
   const done = step >= total;
@@ -128,10 +155,11 @@ function Demo() {
   }, [auto, done, about]);
 
   function pick(i: number) {
-    setAuto(false); setAbout(false);
+    setAuto(false); setAbout(false); setMe(false);
     if (i === active) setRun(r => r + 1); else setActive(i);
   }
-  function toggleAbout() { setAuto(false); setAbout(a => !a); }
+  function toggleAbout() { setAuto(false); setMe(false); setAbout(a => !a); }
+  function toggleMe() { setAuto(false); setMe(m => !m); }
 
   return (
     <div className={styles.window} ref={ref}>
@@ -139,7 +167,7 @@ function Demo() {
         <div className={styles.sideTop}><span className={styles.dots}><i /><i /><i /></span></div>
         <button className={`${styles.agentRow} ${about ? styles.agentOn : ""}`} onClick={toggleAbout}>
           <span className={styles.agentAvatar}><Mascot size={34} /></span>
-          <span className={styles.agentText}><b>oa-pi</b><small>早上好 Diego，今天想问点什么？</small></span>
+          <span className={styles.agentText}><b>oa-pi</b><small>看看我能帮你做什么</small></span>
           <Icon name="arrow" size={15} />
         </button>
         <ul className={styles.convos}>
@@ -158,9 +186,9 @@ function Demo() {
             </li>
           ))}
         </ul>
-        <button className={styles.sideFoot} onClick={toggleAbout}><DiegoAvatar size={28} />Diego Rossi</button>
+        <button className={styles.sideFoot} onClick={toggleMe} aria-expanded={me}><DiegoAvatar size={28} />Diego Rossi</button>
       </aside>
-      {about && <Profile onClose={() => setAbout(false)} />}
+      {me && <Profile onClose={() => setMe(false)} />}
 
       <div className={styles.main}>
         <div className={styles.mainTop}>
@@ -168,9 +196,10 @@ function Demo() {
             <span className={styles.agentBig}><Mascot size={46} mood={about ? "happy" : mood} track={!about && (mood === "idle" || done)} /></span>
             <span className={styles.agentChip}>oa-pi</span>
           </button>
-          <button className={styles.replay} onClick={() => pick(active)} disabled={!done} title="重放"><Icon name="refresh" size={13} /></button>
+          <button className={styles.replay} onClick={() => pick(active)} disabled={!done || about} title="重放"><Icon name="refresh" size={13} /></button>
         </div>
-        <div className={`${styles.thread} ${about ? styles.dim : ""}`} key={`${active}-${run}`}>
+        {about ? <Intro onTry={pick} /> :
+        <div className={`${styles.thread} ${me ? styles.dim : ""}`} key={`${active}-${run}`}>
           <div className={`${styles.q} ${step >= 1 ? styles.on : ""}`}>{c.question}</div>
           {step >= 2 && <ol className={styles.steps}>
             {c.steps.map((s, i) => {
@@ -197,7 +226,7 @@ function Demo() {
             </p>
             {c.source && <div className={styles.source}><span>1</span><b>{c.source.title}</b><small>{c.source.path}</small></div>}
           </div>
-        </div>
+        </div>}
         <div className={styles.composer}>
           <span>问点什么，比如：我今年还剩几天年假？</span>
           <i><Icon name="send" size={13} /></i>
@@ -230,9 +259,9 @@ function PersonaCard({ p, busy, onPick }: { p: Persona; busy: boolean; onPick: (
 const TOOL_CHIPS: [string, boolean][] = [["search_policies", false], ["get_payslip", true], ["list_time_off", true], ["find_employee", false]];
 
 const PARTS = [
-  { no: "02", title: "工具", text: "模型通过工具查数据。不同身份能用的工具不同，工具内部还会再核对一次权限。" },
-  { no: "03", title: "校验", text: "回答发出前先核对一遍：每句话都要对得上检索到的原文，对不上就重写。" },
-  { no: "04", title: "过程", text: "查了什么、调了哪个工具、花了多久，回答时都会实时显示出来。" },
+  { tag: "权限", title: "按身份查数据", text: "工资、假期都通过工具查询。不同身份能用的工具不同，工具内部还会再核对一次权限。" },
+  { tag: "核对", title: "每句话都有出处", text: "回答发出前先核对一遍：每句话都要对得上检索到的原文，对不上就重写。" },
+  { tag: "过程", title: "每一步都看得见", text: "查了什么、调了哪个工具、花了多久，回答时实时显示出来。" },
 ];
 
 function PartVisual({ i }: { i: number }) {
@@ -284,7 +313,7 @@ export default function Login({ onLogin }: { onLogin: (user: User) => void }) {
         <a href="#top" className={styles.brand}><Mascot size={28} />oa-pi</a>
         <nav className={styles.links}>
           <a href="#demo">演示</a>
-          <a href="#how">怎么做的</a>
+          <a href="#how">原理</a>
           <a href={GITHUB} target="_blank" rel="noreferrer">GitHub</a>
         </nav>
         <a href="#start" className={styles.navCta}>开始体验</a>
@@ -306,21 +335,21 @@ export default function Login({ onLogin }: { onLogin: (user: User) => void }) {
 
       <section className={styles.demoWrap} id="demo">
         <Demo />
-        <p className={styles.caption}>录好的演示，点左侧对话可以切换</p>
+        <p className={styles.caption}>左边每条对话是一个例子，点 oa-pi 看它能做什么</p>
       </section>
 
       <section className={styles.how} id="how">
         <div className={styles.howHead}>
-          <h2>怎么做的</h2>
+          <h2>答案为什么<br />可以相信</h2>
           <div>
-            <p>参照飞书上的<a href={SERIES} target="_blank" rel="noreferrer">《如何基于 Pi 开发自己的 Agent 项目》</a>一步步搭的，系列里讲到的工具、上下文、校验和 Trace 都用上了。</p>
+            <p>它基于 Pi Agent 框架搭建，做法参考了<a href={SERIES} target="_blank" rel="noreferrer">《如何基于 Pi 开发自己的 Agent 项目》</a>系列。</p>
             <p>制度文档取自 GitLab 公开的员工手册，共 {CORPUS.docs.toLocaleString()} 篇。员工、工资和休假记录都是生成的假数据，涉及 {ORG.employees} 名虚构员工。</p>
           </div>
         </div>
         <div className={styles.parts}>
           {PARTS.map((p, i) => (
-            <article key={p.no} className={styles.part}>
-              <span className={styles.partNo}>教程第 {p.no} 篇</span>
+            <article key={p.tag} className={styles.part}>
+              <span className={styles.partNo}>{p.tag}</span>
               <h3>{p.title}</h3>
               <p>{p.text}</p>
               <div className={styles.partVisual}><PartVisual i={i} /></div>
@@ -330,8 +359,8 @@ export default function Login({ onLogin }: { onLogin: (user: User) => void }) {
       </section>
 
       <section className={styles.start} id="start">
-        <h2>选个身份试试</h2>
-        <p>不同身份能看到的数据不一样，可以换着身份问同一个问题。</p>
+        <h2>选一位员工登录</h2>
+        <p>他们的职位不同，能查到的工资、假期和文档也不同。</p>
         {error && <div className={styles.error}>{error}</div>}
         <div className={styles.personas}>
           {employees.map(p => <PersonaCard key={p.user} p={p} busy={busyUser === p.user} onPick={() => enter(p.user, p.pass)} />)}

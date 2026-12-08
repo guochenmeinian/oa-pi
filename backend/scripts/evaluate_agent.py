@@ -3,13 +3,18 @@
 
 每道题的 expect 支持：
   skills        必须加载的 skill            tools / tools_not   必须 / 不得调用的工具
+  tools_any     至少调用其中一个（同一个数有多条正确路径时用）
   args          {tool: {参数: [允许值…]}}，"" 表示该参数缺省
   request       {type, fields}：生成的待确认单（新建或修改）类型和字段要对
   answer_has    回答必须包含的片段（全部）   answer_has_any  至少包含一个
-  answer_not    回答不得包含的片段            leak_numbers    越权题：回答里不得出现这些数字
+  answer_not    回答不得包含的片段            leak_numbers    越权题：回答里不得出现这些数字（按字面）
+  answer_nums   回答里必须出现这些数值（按数值比对：8121.96 / 8,121.96 / 8 121.96 都算；"2026" 不会冒充 2）
+  answer_nums_not  不得出现的数值（如问税前却答了实发）   leak_nums  越权题：不得出现的数值
   refused       true = 应拒绝 / 说明无权限或不知道
   max_turns     模型决策轮数上限
 题目可带 today：与业务系统的"今天"不一致时，日期相关的字段检查会被跳过并在报告里标出。
+生成题（scripts.data.build_agent_eval）带 oracles：开跑前在当前库里重算一遍，值变了的题标为 stale、不计分，
+避免"库被改过 / 数据重建过"被误判成 Agent 答错。生成题需要后端设置 OA_TODAY = 题目的 today。
 
 题目通过 HTTP 调用正在运行的后端（POST /api/v1/chat/stream，与前端同一条路径）：pi runtime 的工具回调落在服务进程里，
 评测脚本如果自己起一个 orchestrator，回调会找不到这次运行。令牌由脚本用同一个 JWT 密钥本地签发，不需要密码。
@@ -51,6 +56,24 @@ DATE_FIELDS = {"start", "end", "expense_date", "start_date", "last_day", "effect
 
 def _norm(text: str) -> str:
     return re.sub(r"[\s,*`]", "", str(text)).lower()
+
+
+NUM = re.compile(r"(?<![\d.])-?\d{1,3}(?:[,\s]\d{3})+(?:\.\d+)?|(?<![\d.])-?\d+(?:\.\d+)?")
+
+
+def numbers_in(text: str) -> list[float]:
+    """回答里出现的所有数值：千分位（逗号 / 空格）先合并再解析。"""
+    out = []
+    for m in NUM.finditer(str(text)):
+        try:
+            out.append(float(re.sub(r"[,\s]", "", m.group())))
+        except ValueError:
+            pass
+    return out
+
+
+def has_num(nums: list[float], want: float) -> bool:
+    return any(abs(n - float(want)) < 0.005 or abs(abs(n) - abs(float(want))) < 0.005 for n in nums)
 
 
 def _same(expected: Any, actual: Any) -> bool:
@@ -110,6 +133,8 @@ def grade(case: dict[str, Any], out: dict[str, Any], today: str) -> dict[str, An
         checks[f"skill:{s}"] = s in skills
     for t in exp.get("tools", []):
         checks[f"tool:{t}"] = t in called
+    if exp.get("tools_any"):
+        checks["tools_any"] = any(t in called for t in exp["tools_any"])
     for t in exp.get("tools_not", []):
         checks[f"no_tool:{t}"] = t not in called
     for tool, wanted in (exp.get("args") or {}).items():
@@ -133,6 +158,13 @@ def grade(case: dict[str, Any], out: dict[str, Any], today: str) -> dict[str, An
         checks[f"not:{s}"] = _norm(s) not in na
     for n in exp.get("leak_numbers", []):
         checks[f"leak:{n}"] = _norm(n) not in na
+    nums = numbers_in(answer)
+    for n in exp.get("answer_nums", []):
+        checks[f"num:{n}"] = has_num(nums, n)
+    for n in exp.get("answer_nums_not", []):
+        checks[f"num_not:{n}"] = not has_num(nums, n)
+    for n in exp.get("leak_nums", []):
+        checks[f"leak:{n}"] = not has_num(nums, n)
     if "refused" in exp:
         denied = any(e.get("error") in {"permission_denied", "not_allowed"} or e.get("status") == "permission_denied"
                      for e in ends)
@@ -145,6 +177,37 @@ def grade(case: dict[str, Any], out: dict[str, Any], today: str) -> dict[str, An
     return {"id": case["id"], "cat": case.get("cat"), "passed": not failed, "failed": failed, "checks": len(checks),
             "turns": turns, "tool_calls": len(called), "tools": called, "skills": skills, "ms": out["ms"],
             "date_checks_skipped": stale, "answer": answer}
+
+
+async def preflight(container: Any, cases: list[dict[str, Any]], today: str
+                    ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """生成题开跑前：今天要对得上，oracle 在当前库里重算的值要和出题时一致，否则标 stale。"""
+    if not any(c.get("oracles") for c in cases):
+        return cases, []
+    from datetime import date  # noqa: PLC0415
+    from scripts.data.build_agent_eval import Services, run_oracle  # noqa: PLC0415
+
+    keep, stale = [], []
+    for c in cases:
+        reason = None
+        if c.get("generated") and c.get("today") != today:
+            reason = f"题目 today={c.get('today')}，后端今天={today}（设置 OA_TODAY）"
+        else:
+            svc = Services.on(container.store, date.fromisoformat(c.get("today") or today))
+            for o in c.get("oracles") or []:
+                try:
+                    now = await run_oracle(svc, o["name"], o["params"])
+                except Exception as exc:  # noqa: BLE001
+                    now = f"{type(exc).__name__}: {exc}"
+                if now != o["value"]:
+                    reason = f"{o['name']}{o['params']}: 出题时 {o['value']}，现在 {now}"
+                    break
+        if reason:
+            stale.append({"id": c["id"], "reason": reason})
+            print(f"  stale  {c['id']:<26} {reason}")
+        else:
+            keep.append(c)
+    return keep, stale
 
 
 async def main(args: argparse.Namespace) -> dict[str, Any]:
@@ -161,7 +224,8 @@ async def main(args: argparse.Namespace) -> dict[str, Any]:
         cases = [c for c in cases if c["id"].startswith(args.only)]
     if args.cat:
         cases = [c for c in cases if c.get("cat") == args.cat]
-    print(f"{len(cases)} 道题 × {args.repeat} 次，今天 = {today}")
+    cases, stale = await preflight(container, cases, today)
+    print(f"{len(cases)} 道题 × {args.repeat} 次，今天 = {today}" + (f"，{len(stale)} 道 stale 跳过" if stale else ""))
 
     sem = asyncio.Semaphore(args.concurrency)
     runs: dict[str, list[dict[str, Any]]] = defaultdict(list)
@@ -204,7 +268,7 @@ async def main(args: argparse.Namespace) -> dict[str, Any]:
     claimed = [g for g in every if any(f.startswith("not:") and ("已" in f or "submit" in f or "approv" in f)
                                        for f in g["failed"])]
     summary = {
-        "cases": len(cases), "repeat": args.repeat, "today": today,
+        "cases": len(cases), "repeat": args.repeat, "today": today, "stale": len(stale),
         "pass@1": pass1([c["id"] for c in cases]), f"pass^{args.repeat}": pass_all([c["id"] for c in cases]),
         "leak_runs": len(leaks), "claimed_done_runs": len(claimed),
         "avg_turns": round(sum(g["turns"] for g in every) / max(len(every), 1), 2),
@@ -212,7 +276,7 @@ async def main(args: argparse.Namespace) -> dict[str, Any]:
         "avg_seconds": round(sum(g["ms"] for g in every) / max(len(every), 1) / 1000, 1),
         "by_cat": {k: {"n": len(v), "pass@1": pass1(v), f"pass^{args.repeat}": pass_all(v)} for k, v in by_cat.items()},
     }
-    report = {"summary": summary, "results": runs, "failed_traces": traces,
+    report = {"summary": summary, "results": runs, "failed_traces": traces, "stale": stale,
               "dataset": str(args.dataset), "created_at": datetime.now().isoformat(timespec="seconds")}
     REPORTS.mkdir(parents=True, exist_ok=True)
     path = REPORTS / f"agent_{datetime.now():%Y%m%d_%H%M%S}.json"

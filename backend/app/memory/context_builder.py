@@ -31,7 +31,7 @@ class MemoryContext:
         summary = self.session.get("summary")
         entities = self.session.get("entities") or {}
         recent = self.session.get("recent_messages") or []
-        if summary:
+        if summary and not recent:   # 摘要是最近几条消息的拼接；工作记忆还在时与「最近对话」重复
             sections.append(f"会话摘要：{summary}")
         if entities:
             sections.append(f"已确认实体：{entities}")
