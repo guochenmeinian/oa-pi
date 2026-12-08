@@ -143,7 +143,7 @@ export default function Workbench() {
     if (!task || opening) return;
     setOpening(true);
     try {
-      const c = await createChat({ task_id: task.task_id }, model);
+      const c = await createChat(task.task_id, mode, model);
       router.push(`/?chat=${c.id}`);
     } catch (e) {
       setErr(String(e instanceof Error ? e.message : e));
@@ -214,7 +214,7 @@ export default function Workbench() {
                 </div>
               </div>
               <div className={s.actions}>
-                <button className={s.ghost} onClick={openInChat} disabled={opening} title="用这道题的规则、库和工具开一个会话">
+                <button className={s.ghost} onClick={openInChat} disabled={opening}>
                   {opening ? "建库中…" : "在对话里打开"}
                 </button>
                 <button className={s.run} onClick={running ? () => abort.current?.abort() : start}>

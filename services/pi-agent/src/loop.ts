@@ -41,6 +41,12 @@ export interface TranscriptItem {
   isError?: boolean;
 }
 
+/** Live progress of one turn, streamed to the backend while the loop runs. step = 1-based model call. */
+export type LoopEvent =
+  | { type: "step_start"; step: number }
+  | { type: "text"; step: number; delta: string }
+  | { type: "step_end"; step: number; toolCalls: string[]; usage: CallUsage | null };
+
 export interface LoopResult {
   output: string;
   model: string;
@@ -121,14 +127,16 @@ function buildTools(config: Config, runId: string, specs: ToolSpec[], currentTur
   }));
 }
 
-export async function runLoop(runtime: Runtime, config: Config, req: LoopRequest): Promise<LoopResult> {
+export async function runLoop(runtime: Runtime, config: Config, req: LoopRequest,
+  onEvent?: (e: LoopEvent) => void): Promise<LoopResult> {
   const started = Date.now();
   const model = runtime.resolve(req.model);
   let turns = 0;
+  let step = 0;
   const history = Array.isArray(req.history) ? req.history : [];
   const agent = new Agent({
     initialState: {
-      systemPrompt: req.systemPrompt, model, tools: buildTools(config, req.runId, req.tools, () => turns + 1),
+      systemPrompt: req.systemPrompt, model, tools: buildTools(config, req.runId, req.tools, () => step),
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       messages: history as any,
     },
@@ -139,11 +147,27 @@ export async function runLoop(runtime: Runtime, config: Config, req: LoopRequest
       return turns >= req.maxSteps - 1 ? { context: { ...ctx.context, tools: [] } } : undefined;
     },
   });
+  if (onEvent) {
+    agent.subscribe((e) => {
+      if (e.type === "turn_start") onEvent({ type: "step_start", step: ++step });
+      else if (e.type === "message_update" && e.assistantMessageEvent.type === "text_delta") {
+        onEvent({ type: "text", step, delta: e.assistantMessageEvent.delta });
+      } else if (e.type === "message_end" && (e.message as AnyMsg).role === "assistant") {
+        const m = e.message as AnyMsg;
+        const calls = Array.isArray(m.content)
+          ? m.content.filter((c: { type?: string }) => c.type === "toolCall").map((c: { name?: string }) => c.name ?? "")
+          : [];
+        onEvent({ type: "step_end", step, toolCalls: calls, usage: usageOf([m])[0] ?? null });
+      }
+    });
+  } else {
+    agent.subscribe((e) => { if (e.type === "turn_start") step++; });
+  }
   await agent.prompt(req.prompt);
   const messages = agent.state.messages as AnyMsg[];
   const fresh = messages.slice(history.length);
   const output = lastAssistantText(fresh);
   if (!output && agent.state.errorMessage) throw new Error(`agent error: ${agent.state.errorMessage}`);
-  return { output, model: model.id, steps: turns + 1, latencyMs: Date.now() - started,
+  return { output, model: model.id, steps: step || turns + 1, latencyMs: Date.now() - started,
     usage: usageOf(fresh), transcript: transcriptOf(fresh), messages };
 }

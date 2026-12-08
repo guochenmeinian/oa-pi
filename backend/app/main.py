@@ -3,16 +3,15 @@
   GET  /health
   GET  /api/v1/models                     可选模型
   GET  /api/v1/gym/status                 各 gym 服务是否在线
-  GET  /api/v1/envs?domain=               对话可选的环境（种子库 + 用户身份）
   GET  /api/v1/chats                      会话列表
-  POST /api/v1/chats                      {env_id | task_id, model?} → 建库、发现工具，返回会话
+  POST /api/v1/chats                      {task_id, mode?, model?} → 按题目配置建库、发现工具，返回会话
   GET  /api/v1/chats/{id}                 会话详情（消息、每轮的工具调用）
-  POST /api/v1/chats/{id}/messages        {content, model?} → SSE：turn / tool_start / tool_end / message
+  POST /api/v1/chats/{id}/messages        {content, model?} → SSE：step_start / text / step_end / tool_start / tool_end / message
   POST /api/v1/chats/{id}/reset           删库重建，清空 Agent 上下文
-  POST /api/v1/chats/{id}/check           从题目开的会话：在当前库上跑这道题的检查
+  POST /api/v1/chats/{id}/check           在当前库上跑题目的 verifiers
   DELETE /api/v1/chats/{id}               删库、删会话
   GET  /api/v1/tasks?domain=&clean=1&q=   题目列表（带最近一次运行结果）
-  GET  /api/v1/tasks/{task_id}            题目详情（领域规则、指令、工具、检查）
+  GET  /api/v1/tasks/{task_id}?mode=      题目全部原始字段 + 种子库表行数 + 工具说明
   POST /api/v1/runs/stream                {task_id, model?, tag?} → SSE：status / turn / tool_start / tool_end / verify / result
   GET  /api/v1/runs?task_id=&tag=         运行记录摘要
   GET  /api/v1/runs/{run_id}              一次运行的完整轨迹
@@ -39,7 +38,8 @@ from app.agent.pi import PiRuntime
 from app.agent.runner import run_task
 from app.chat import ChatError, ChatManager
 from app.config import get_settings
-from app.gym.tasks import DOMAINS, environments, get_task, known_servers, load_tasks
+from app.gym.client import GymServer
+from app.gym.tasks import DOMAINS, MODES, build_servers, get_task, known_servers, load_tasks, task_detail, task_user
 from app.log import get_logger, setup_logging
 from app.runs import RunStore
 
@@ -74,8 +74,10 @@ def ok(data: Any) -> dict[str, Any]:
     return {"code": 0, "message": "ok", "data": data}
 
 
-def _task_or_404(task_id: str):
-    t = get_task(task_id, settings.gym_mode)
+def _task_or_404(task_id: str, mode: str = ""):
+    if mode and mode not in MODES:
+        raise HTTPException(400, f"unknown mode {mode}")
+    t = get_task(task_id, mode or settings.gym_mode)
     if t is None:
         raise HTTPException(404, "task not found")
     return t
@@ -114,23 +116,39 @@ async def tasks(domain: str = "", clean: bool = False, q: str = "") -> dict[str,
             continue
         lr = last.get(t.task_id)
         rows.append({"task_id": t.task_id, "domain": t.domain, "prompt": t.user_prompt[:240],
+                     "servers": [c["mcp_server_name"] for c in t.servers], "user": task_user(t),
                      "tools": len(t.selected_tools), "checks": len(t.verifiers), "flags": t.flags,
                      "last_run": {k: lr[k] for k in ("run_id", "passed", "checks_passed", "checks_total", "model")}
                      if lr else None})
-    return ok({"domains": DOMAINS, "mode": settings.gym_mode, "tasks": rows})
+    return ok({"domains": DOMAINS, "mode": settings.gym_mode, "modes": MODES, "tasks": rows})
 
 
 @app.get(f"{API}/tasks/{{task_id}}")
-async def task_detail(task_id: str) -> dict[str, Any]:
-    t = _task_or_404(task_id)
-    verifiers = []
-    for v in t.verifiers:
-        cfg = v.get("validation_config") or {}
-        verifiers.append({"name": v.get("name"), "query": cfg.get("query"), "expected": cfg.get("expected_value"),
-                          "how": cfg.get("comparison_type")})
-    return ok({"task_id": t.task_id, "domain": t.domain, "system_prompt": t.system_prompt, "user_prompt": t.user_prompt,
-               "selected_tools": t.selected_tools, "restricted_tools": t.restricted_tools, "flags": t.flags,
-               "verifiers": verifiers})
+async def task_info(task_id: str, mode: str = "") -> dict[str, Any]:
+    t = _task_or_404(task_id, mode)
+    out = task_detail(t)
+    out["mode"] = mode or settings.gym_mode
+    described: dict[str, str] = {}
+    for server in build_servers(t):
+        try:
+            described.update({x["name"]: x["description"] for x in await _server_tools(server)})
+        except Exception as exc:  # noqa: BLE001 —— 服务离线时照样能看题目
+            logger.warning("tools/list %s failed: %s", server.name, exc)
+    out["tools"] = [{"name": n, "description": described.get(n, "")} for n in t.selected_tools
+                    if n not in t.restricted_tools]
+    return ok(out)
+
+
+_tool_cache: dict[str, list[dict[str, str]]] = {}   # 服务名 → 工具列表（tools/list 不需要建库）
+
+
+async def _server_tools(server: GymServer) -> list[dict[str, str]]:
+    if server.name not in _tool_cache:
+        async with httpx.AsyncClient(timeout=30) as http:
+            await server.initialize(http)
+            _tool_cache[server.name] = [{"name": t["name"], "description": (t.get("description") or "").strip()[:600]}
+                                        for t in await server.list_tools(http)]
+    return _tool_cache[server.name]
 
 
 class RunRequest(BaseModel):
@@ -180,28 +198,20 @@ def _background_job(coro) -> None:
 
 
 # ---------------------------------------------------------------------- 对话
-@app.get(f"{API}/envs")
-async def envs(domain: str = "") -> dict[str, Any]:
-    return ok([e.public() for e in environments(settings.gym_mode).values() if not domain or e.domain == domain])
-
-
 @app.get(f"{API}/chats")
 async def chat_list() -> dict[str, Any]:
     return ok(chats.list())
 
 
 class NewChat(BaseModel):
-    env_id: str = ""
-    task_id: str = ""
+    task_id: str
+    mode: str = ""
     model: Optional[str] = None
 
 
 @app.post(f"{API}/chats")
 async def chat_create(req: NewChat) -> dict[str, Any]:
-    if bool(req.env_id) == bool(req.task_id):
-        raise HTTPException(400, "env_id 和 task_id 给一个")
-    source = {"task_id": req.task_id} if req.task_id else {"env_id": req.env_id}
-    return ok(chats.public(await chats.create(source, _model(req.model))))
+    return ok(chats.public(await chats.create({"task_id": req.task_id, "mode": req.mode}, _model(req.model))))
 
 
 @app.get(f"{API}/chats/{{chat_id}}")

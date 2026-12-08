@@ -1,0 +1,19 @@
+/* 确认框：和抽屉同一套遮罩，盒子从中间轻轻浮起 */
+.backdrop { position: fixed; inset: 0; z-index: 60; background: rgba(10, 11, 13, .32); display: grid; place-items: center; padding: 24px; animation: fade .18s ease-out; }
+.box { width: min(380px, 100%); background: var(--panel); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); padding: 22px 22px 18px; animation: pop .22s cubic-bezier(.2, .7, .2, 1); }
+.icon { width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; background: var(--danger-soft); color: var(--danger); margin-bottom: 14px; }
+.box h2 { margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -.2px; color: var(--ink); }
+.box p { margin: 6px 0 0; font-size: 13.5px; line-height: 1.55; color: var(--muted); }
+.actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+.actions button { height: 34px; padding: 0 14px; border-radius: 10px; border: 0; font-size: 13.5px; font-weight: 500; }
+.cancel { background: var(--surface); color: var(--ink); }
+.cancel:hover { background: var(--surface-2); }
+.ok { background: var(--primary); color: #fff; }
+.ok:hover { background: var(--primary-hover); }
+.ok:focus-visible, .cancel:focus-visible { outline: 2px solid var(--border-strong); outline-offset: 2px; }
+.danger { background: var(--danger); }
+.danger:hover { background: #b51b28; }
+.ok:disabled { opacity: .6; }
+
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pop { from { transform: translateY(6px) scale(.98); opacity: 0; } to { transform: none; opacity: 1; } }

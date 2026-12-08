@@ -14,4 +14,8 @@
 .menu small { font-size: 11.5px; color: var(--muted-2); }
 .check { grid-column: 3; color: var(--ink); }
 
+/* 放在输入框里：向上弹出 */
+.up { top: auto; bottom: calc(100% + 8px); transform-origin: bottom right; animation-name: popUp; }
+
+@keyframes popUp { from { opacity: 0; transform: translateY(4px) scale(.98); } to { opacity: 1; transform: none; } }
 @keyframes pop { from { opacity: 0; transform: translateY(-4px) scale(.98); } to { opacity: 1; transform: none; } }

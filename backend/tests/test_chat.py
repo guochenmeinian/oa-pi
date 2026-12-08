@@ -37,7 +37,7 @@ async def test_multi_turn_keeps_db_and_history(setup):
     assert pi.seen[1]["history"] == [{"role": "user", "text": "Create a ticket titled 'VPN down'."},
                                      {"role": "tool", "text": '{"success": true, "id": 1}'},
                                      {"role": "assistant", "text": "Created ticket 1."}]
-    assert pi.seen[0]["run_id"] == c.id and "tool_start" in [e["type"] for e in events]
+    assert pi.seen[0]["run_id"] == c.id and {"step_start", "text", "tool_start"} <= {e["type"] for e in events}
     # 同一个库：两张工单都在
     assert list(gym.dbs.values())[0]["tickets"] == 2
 

@@ -1,12 +1,8 @@
-"""对话：在一个 gym 环境里和 Agent 多轮对话。
+"""对话：用一道 EnterpriseOps-Gym 题目的原样配置和 Agent 多轮对话。
 
-一个会话 = 一个专属的库 + 一段对话。开会话时建库并发现工具，之后每说一句话就是一轮：
-pi 带着之前的完整上下文（history）调工具、回答；库一直保留到重置或删除会话。
-
-两种开法：
-  环境（env_id）  某领域的一套种子库 + 用户身份，规则取这些题最常见的 system_prompt，工具不限
-  题目（task_id） 用这道题的规则、库和工具（selected_tools − restricted_tools），输入框预填题目指令；
-                  随时可以“检查”：在当前库上跑这道题的 SQL 检查
+一个会话 = 一道题（task_id + mode）+ 一个专属的库。开会话时按题目的 gym_servers_config 建库，
+工具 = 这个 mode 下的 selected_tools − restricted_tools，system prompt 用题目自带的；输入框预填 user_prompt。
+之后每说一句话就是一轮：pi 带着之前的完整上下文（history）调工具、回答。随时可以跑题目的 verifiers。
 
 会话存成 data/chats/<id>.json。库只在后端进程里活着：后端重启后旧会话只能看，要继续得先“重置环境”。
 """
@@ -28,7 +24,7 @@ from app.agent.episode import Emit, Episode
 from app.agent.loop import run_turn
 from app.agent.pi import PiRuntime
 from app.config import Settings
-from app.gym.tasks import Task, environments, get_task, identity
+from app.gym.tasks import MODES, Task, get_task, seed_name, task_user, user_of
 from app.llm import ModelOption
 from app.log import get_logger
 
@@ -53,27 +49,36 @@ class ChatError(Exception):
 class Chat:
     id: str
     domain: str
-    source: dict[str, str]              # {"env_id": ...} 或 {"task_id": ...}
+    source: dict[str, str]              # {"task_id": ..., "mode": ...}
     title: str
     model: str
     system_prompt: str
-    servers: list[dict[str, Any]]       # 每个服务的 seed / identity，给界面显示
+    servers: list[dict[str, Any]]       # 每个服务的名字和种子库
     tools: list[str] = field(default_factory=list)
-    draft: str = ""                     # 从题目开时预填的指令
+    draft: str = ""                     # 预填的 user_prompt
     messages: list[dict[str, Any]] = field(default_factory=list)   # 界面显示的对话
     history: list[dict[str, Any]] = field(default_factory=list)    # pi 的完整上下文
     checks: Optional[dict[str, Any]] = None                        # 最近一次检查
+    user: Optional[dict[str, str]] = None                          # 题目里的用户身份（user_info / context）
     created_at: str = field(default_factory=_now)
     updated_at: str = ""
 
     def summary(self, live: bool) -> dict[str, Any]:
-        return {"id": self.id, "title": self.title, "domain": self.domain, "source": self.source, "model": self.model,
+        return {"id": self.id, "title": self.title, "domain": self.domain, "source": self.source, "model": self.model, "user": self.user,
                 "turns": sum(m["role"] == "user" for m in self.messages), "live": live,
                 "created_at": self.created_at, "updated_at": self.updated_at or self.created_at}
 
     def public(self, live: bool) -> dict[str, Any]:
         d = {k: v for k, v in asdict(self).items() if k != "history"}
         return {**d, "live": live}
+
+
+def _load(p: Path) -> Chat:
+    d = json.loads(p.read_text(encoding="utf-8"))
+    d.pop("env_id", None)                      # 旧版会话的字段
+    if not d.get("user") and (t := get_task((d.get("source") or {}).get("task_id", ""))):
+        d["user"] = task_user(t)               # 早于 user 字段的会话：从题目补上
+    return Chat(**d)
 
 
 class ChatManager:
@@ -93,7 +98,7 @@ class ChatManager:
         p = self._path(chat_id)
         if not p.exists():
             raise ChatError(404, "chat not found")
-        return Chat(**json.loads(p.read_text(encoding="utf-8")))
+        return _load(p)
 
     def save(self, chat: Chat) -> None:
         chat.updated_at = _now()
@@ -105,7 +110,7 @@ class ChatManager:
         out = []
         for p in self.root.glob("*.json") if self.root.exists() else []:
             try:
-                c = Chat(**json.loads(p.read_text(encoding="utf-8")))
+                c = _load(p)
             except (ValueError, TypeError):
                 continue
             out.append(c.summary(c.id in self.live))
@@ -116,15 +121,10 @@ class ChatManager:
 
     # ------------------------------------------------------------------ 环境
     def _task_for(self, source: dict[str, str]) -> Task:
-        if source.get("task_id"):
-            t = get_task(source["task_id"], self.settings.gym_mode)
-            if t is None:
-                raise ChatError(404, "task not found")
-            return t
-        env = environments(self.settings.gym_mode).get(source.get("env_id", ""))
-        if env is None:
-            raise ChatError(404, "environment not found")
-        return env.as_task()
+        t = get_task(source.get("task_id", ""), source.get("mode") or self.settings.gym_mode)
+        if t is None:
+            raise ChatError(404, "task not found")
+        return t
 
     async def _start_env(self, chat_id: str, task: Task, emit: Optional[Emit] = None) -> Episode:
         ep = Episode(task=task, run_id=chat_id, emit=emit, http=self.http)
@@ -146,20 +146,20 @@ class ChatManager:
                 logger.warning("teardown %s failed: %s", chat_id, exc)
 
     async def create(self, source: dict[str, str], model: ModelOption) -> Chat:
+        source = {"task_id": source.get("task_id", ""), "mode": source.get("mode") or self.settings.gym_mode}
+        if source["mode"] not in MODES:
+            raise ChatError(400, f"unknown mode {source['mode']}")
         task = self._task_for(source)
         chat_id = uuid.uuid4().hex
         try:
             ep = await self._start_env(chat_id, task)
         except Exception as exc:  # noqa: BLE001
             raise ChatError(502, f"建库失败：{type(exc).__name__}: {exc}"[:400]) from exc
-        from_task = bool(source.get("task_id"))
-        servers = [{"server": c["mcp_server_name"],
-                    "seed": (c.get("seed_database_file") or "").rsplit("/", 1)[-1].removesuffix(".sql"),
-                    "identity": identity(c.get("context") or {})} for c in task.servers]
-        chat = Chat(id=chat_id, domain=task.domain, source=source, model=model.id,
-                    title=(task.user_prompt[:40] if from_task else f"{task.domain} · {servers[0]['identity'] if servers else ''}"),
-                    system_prompt=task.system_prompt, servers=servers, tools=sorted(ep.tools),
-                    draft=task.user_prompt if from_task else "")
+        chat = Chat(id=chat_id, domain=task.domain, source=source, model=model.id, title=task.user_prompt[:40],
+                    system_prompt=task.system_prompt,
+                    servers=[{"server": c["mcp_server_name"], "seed": seed_name(c), "user": user_of(c)}
+                             for c in task.servers], user=task_user(task),
+                    tools=sorted(ep.tools), draft=task.user_prompt)
         self.save(chat)
         return chat
 
@@ -172,7 +172,7 @@ class ChatManager:
             except Exception as exc:  # noqa: BLE001
                 raise ChatError(502, f"建库失败：{type(exc).__name__}: {exc}"[:400]) from exc
             chat.tools, chat.history, chat.checks = sorted(ep.tools), [], None
-            chat.messages.append({"role": "event", "text": "环境已重置：新建了库，Agent 不再记得之前的对话",
+            chat.messages.append({"role": "event", "text": "已重置：重新建库，清空上下文",
                                   "at": _now()})
             self.save(chat)
         return chat
@@ -213,22 +213,20 @@ class ChatManager:
             finally:
                 ep.emit = None
             tokens = {k: sum(u.get(k, 0) for u in r.usage) for k in ("prompt", "cache_read", "output")}
+            # transcript / usage / context 给"完整记录"用：模型这一轮实际看到和说的全部内容
             msg = {"role": "assistant", "text": r.answer, "error": r.error, "model": model.id,
                    "calls": ep.calls[calls_before:], "tokens": tokens, "cost": model.cost(r.usage),
+                   "usage": r.usage, "transcript": r.transcript, "context": len(chat.history),
                    "ms": ep.elapsed_ms, "at": _now()}
             chat.messages.append(msg)
             chat.history, chat.model = r.messages, model.id
-            if len(chat.messages) == 2 and not chat.source.get("task_id"):
-                chat.title = text[:40]
             self.save(chat)
             return msg
 
     async def check(self, chat_id: str) -> dict[str, Any]:
-        """从题目开的会话：在当前库上跑这道题的检查。"""
+        """在当前库上跑这道题的 verifiers。"""
         chat = self.get(chat_id)
         ep = self.live.get(chat_id)
-        if not chat.source.get("task_id"):
-            raise ChatError(400, "只有从题目开的会话才有检查")
         if ep is None:
             raise ChatError(409, "环境已失效（后端重启过），先重置环境")
         async with self._lock(chat_id):

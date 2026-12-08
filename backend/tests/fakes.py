@@ -106,12 +106,15 @@ class FakePi:
         self.script = list(script)
         self.seen: list[dict[str, Any]] = []
 
-    async def run_loop(self, *, run_id, system_prompt, prompt, tools, max_steps, timeout, model, history=None):
+    async def run_loop(self, *, run_id, system_prompt, prompt, tools, max_steps, timeout, model, history=None,
+                       on_event=None):
         self.seen.append({"run_id": run_id, "system_prompt": system_prompt, "prompt": prompt,
                           "tools": [t["name"] for t in tools], "history": list(history or []), "model": model.id})
         ep = ACTIVE[run_id]
         fresh: list[dict[str, Any]] = [{"role": "user", "text": prompt}]
         out = ""
+        if on_event:
+            on_event({"type": "step_start", "step": 1})
         for step in (self.script.pop(0) if self.script else [("answer", "done")]):
             if step[0] == "fail":
                 return PiResult(error=step[1])
@@ -121,4 +124,6 @@ class FakePi:
             else:
                 out = step[1]
                 fresh.append({"role": "assistant", "text": out})
+                if on_event:
+                    on_event({"type": "text", "step": 1, "delta": out})
         return PiResult(out, "", [USAGE], fresh, [*(history or []), *fresh])

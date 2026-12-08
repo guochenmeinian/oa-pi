@@ -25,8 +25,9 @@ export function useModelChoice() {
   return { models, model, choose };
 }
 
-export default function ModelPicker({ models, value, onChange, disabled }: {
+export default function ModelPicker({ models, value, onChange, disabled, up = false }: {
   models: ModelOption[]; value: string; onChange: (id: string) => void; disabled?: boolean;
+  up?: boolean;   // 放在输入框里时向上弹出
 }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -50,7 +51,7 @@ export default function ModelPicker({ models, value, onChange, disabled }: {
         <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden><path d="M2 6.5 5 3.5l3 3" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" /></svg>
       </button>
       {open && (
-        <div className={styles.menu} role="listbox" aria-label="选择模型">
+        <div className={`${styles.menu} ${up ? styles.up : ""}`} role="listbox" aria-label="选择模型">
           <small className={styles.menuHead}>模型</small>
           {models.map(m => (
             <button key={m.id} type="button" role="option" aria-selected={m.id === current.id}

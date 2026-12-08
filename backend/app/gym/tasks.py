@@ -8,7 +8,6 @@
 from __future__ import annotations
 
 import base64
-import hashlib
 import json
 import os
 import re
@@ -128,59 +127,76 @@ def known_servers(mode: str = "oracle") -> dict[str, str]:
     return dict(sorted(out.items()))
 
 
-@dataclass
-class Environment:
-    """对话用的环境：一组 gym 服务各自的种子库和用户身份，取自题目里出现过的配置。
-
-    同一领域里很多题共用一套（hr 的 102 题里 50 题用同一个库和身份）。领域规则取这些题里最常见的 system_prompt。
-    """
-    env_id: str
-    domain: str
-    servers: list[dict[str, Any]]
-    system_prompt: str
-    task_ids: list[str]
-
-    def as_task(self) -> Task:
-        """包成一道没有指令、不限工具、没有检查的“题”，交给 Episode 建库和发现工具。"""
-        return Task(f"env:{self.env_id}", self.domain, self.system_prompt, "", [], [], self.servers, [])
-
-    def public(self) -> dict[str, Any]:
-        return {"env_id": self.env_id, "domain": self.domain, "tasks": len(self.task_ids),
-                "servers": [{"server": c["mcp_server_name"],
-                             "seed": (c.get("seed_database_file") or "").rsplit("/", 1)[-1].removesuffix(".sql"),
-                             "identity": identity(c.get("context") or {})} for c in self.servers]}
-
-
-def identity(context: dict[str, Any]) -> str:
-    """请求头里能看懂的身份：邮箱、用户 id；只有 token 时显示 token 开头。"""
-    for k in ("primary_email", "x-user-email", "user_id"):
-        if context.get(k):
-            return str(context[k])
-    for v in context.values():
-        s = str(v)
-        if s.count(".") == 2 and s.startswith("eyJ"):   # JWT：取载荷里的邮箱 / 名字 / sub
-            try:
-                claims = json.loads(base64.urlsafe_b64decode(s.split(".")[1] + "=="))
-                return str(claims.get("email") or claims.get("name") or claims.get("sub") or "")
-            except ValueError:
-                pass
-        m = re.search(r"(?:token|tok)_([a-z]+(?:_[a-z]+)?)", s)
-        if m:
-            return m.group(1)
-    return next((str(v)[:16] + "…" for v in context.values()), "")
+_INSERT = re.compile(r'INSERT\s+INTO\s+[`"]?(\w+)[`"]?', re.I)
 
 
 @lru_cache(maxsize=None)
-def environments(mode: str = "oracle") -> dict[str, Environment]:
-    groups: dict[str, list[Task]] = {}
-    for t in sorted(load_tasks(mode).values(), key=lambda t: t.task_id):
-        key = json.dumps([[c["mcp_server_name"], c.get("seed_database_file"), c.get("context")] for c in t.servers],
-                         sort_keys=True)
-        groups.setdefault(f"{t.domain}|{key}", []).append(t)
-    out: dict[str, Environment] = {}
-    for key, ts in groups.items():
-        env_id = hashlib.sha1(key.encode()).hexdigest()[:10]
-        prompt = Counter(t.system_prompt for t in ts).most_common(1)[0][0]
-        out[env_id] = Environment(env_id, ts[0].domain, ts[0].servers, prompt, [t.task_id for t in ts])
-    return dict(sorted(out.items(), key=lambda kv: (DOMAINS.index(kv[1].domain) if kv[1].domain in DOMAINS else 99,
-                                                    -len(kv[1].task_ids))))
+def seed_tables(seed_file: str) -> tuple[tuple[str, int], ...]:
+    """种子 SQL 里每张表插了多少行（多行 INSERT：每行以 "(" 开头），按行数从多到少。"""
+    path = GYM_DIR / "dbs" / seed_file if seed_file else None
+    if not path or not path.exists():
+        return ()
+    rows: Counter[str] = Counter()
+    table = ""
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        m = _INSERT.match(line.strip())
+        if m:
+            table = m.group(1)
+            rows[table] += 0
+            values = line[line.upper().find("VALUES") + 6:] if "VALUES" in line.upper() else ""
+            if values.strip().startswith("("):
+                rows[table] += 1
+        elif table and line.lstrip().startswith("("):
+            rows[table] += 1
+    return tuple(rows.most_common())
+
+
+_EMAIL_KEYS = ("x-user-email", "primary_email", "email")
+
+
+def user_of(c: dict[str, Any]) -> Optional[dict[str, str]]:
+    """题目里这个服务以谁的身份操作：优先 user_info（name / email），其次 context 里的邮箱，再其次 JWT 载荷。
+    都没有（只有不透明 token）就返回 None，不去猜。"""
+    info = c.get("user_info") if isinstance(c.get("user_info"), dict) else {}
+    ctx = {k.strip().lower(): v for k, v in (c.get("context") or {}).items()}
+    name, email = str(info.get("name") or ""), str(info.get("email") or "")
+    email = email or next((str(ctx[k]) for k in _EMAIL_KEYS if ctx.get(k)), "")
+    if not (name or email):
+        for v in ctx.values():
+            parts = str(v).split(".")
+            if len(parts) == 3 and parts[0].startswith("eyJ"):
+                try:
+                    claims = json.loads(base64.urlsafe_b64decode(parts[1] + "=="))
+                except ValueError:
+                    continue
+                name, email = str(claims.get("name") or ""), str(claims.get("email") or "")
+                if name or email:
+                    break
+    return {"name": name, "email": email} if name or email else None
+
+
+def task_user(t: Task) -> Optional[dict[str, str]]:
+    return next((u for c in t.servers if (u := user_of(c))), None)
+
+
+def seed_name(c: dict[str, Any]) -> str:
+    return (c.get("seed_database_file") or "").rsplit("/", 1)[-1].removesuffix(".sql")
+
+
+def task_detail(t: Task) -> dict[str, Any]:
+    """题目的全部原始字段，外加每个服务种子库的表和行数、各 mode 下给模型的工具数。"""
+    servers = [{"server": c["mcp_server_name"], "url": c.get("mcp_server_url", ""),
+                "seed_database_file": c.get("seed_database_file") or "", "context": c.get("context") or {},
+                "user_info": c.get("user_info") or None, "user": user_of(c),
+                "table_rows": [{"table": n, "rows": r} for n, r in seed_tables(c.get("seed_database_file") or "")]}
+               for c in t.servers]
+    verifiers = []
+    for v in t.verifiers:
+        cfg = v.get("validation_config") or {}
+        verifiers.append({"name": v.get("name"), "server": v.get("gym_name") or "", "type": v.get("verifier_type"),
+                          "query": cfg.get("query"), "expected": cfg.get("expected_value"),
+                          "how": cfg.get("comparison_type")})
+    modes = {m: len(mt.selected_tools) for m in MODES if (mt := get_task(t.task_id, m))}
+    return {"task_id": t.task_id, "domain": t.domain, "system_prompt": t.system_prompt, "user_prompt": t.user_prompt,
+            "selected_tools": t.selected_tools, "restricted_tools": t.restricted_tools, "flags": t.flags,
+            "servers": servers, "verifiers": verifiers, "modes": modes}

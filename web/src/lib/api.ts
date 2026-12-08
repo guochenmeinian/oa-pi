@@ -3,13 +3,21 @@
 export type ModelOption = { id: string; label: string; provider: string; vendor: string; default: boolean };
 
 export type LastRun = { run_id: string; passed: boolean; checks_passed: number; checks_total: number; model: string };
+export type TaskUser = { name: string; email: string } | null;
 export type TaskRow = {
-  task_id: string; domain: string; prompt: string; tools: number; checks: number; flags: string[]; last_run: LastRun | null;
+  task_id: string; domain: string; prompt: string; servers: string[]; user: TaskUser; tools: number; checks: number; flags: string[]; last_run: LastRun | null;
 };
-export type Verifier = { name: string; query: string; expected: unknown; how: string };
+export type Verifier = { name: string; server: string; type: string; query: string; expected: unknown; how: string };
+/** 题目的 gym_servers_config 一项，外加种子库每张表的行数。 */
+export type TaskServer = {
+  server: string; url: string; seed_database_file: string; context: Record<string, unknown>;
+  user_info: Record<string, unknown> | null; user: TaskUser; table_rows: { table: string; rows: number }[];
+};
 export type TaskDetail = {
   task_id: string; domain: string; system_prompt: string; user_prompt: string;
   selected_tools: string[]; restricted_tools: string[]; verifiers: Verifier[]; flags: string[];
+  servers: TaskServer[]; modes: Record<string, number>; mode: string;
+  tools: { name: string; description: string }[];
 };
 export type Check = {
   name: string; passed: boolean; expected: unknown; actual: unknown; how: string; lenient_passed: boolean; error: string;
@@ -59,8 +67,9 @@ export async function listModels(): Promise<{ models: ModelOption[]; default: st
 }
 
 export const listTasks = (domain = "") =>
-  get<{ domains: string[]; mode: string; tasks: TaskRow[] }>(`/tasks${domain ? `?domain=${domain}` : ""}`);
-export const getTask = (id: string) => get<TaskDetail>(`/tasks/${encodeURIComponent(id)}`);
+  get<{ domains: string[]; mode: string; modes: string[]; tasks: TaskRow[] }>(`/tasks${domain ? `?domain=${domain}` : ""}`);
+export const getTask = (id: string, mode = "") =>
+  get<TaskDetail>(`/tasks/${encodeURIComponent(id)}${mode ? `?mode=${mode}` : ""}`);
 export const listRuns = (taskId: string) => get<RunSummary[]>(`/runs?task_id=${encodeURIComponent(taskId)}&limit=20`);
 export const getRun = (id: string) => get<RunRecord>(`/runs/${encodeURIComponent(id)}`);
 export const gymStatus = () => get<GymServer[]>("/gym/status");
@@ -96,36 +105,43 @@ export const streamRun = (taskId: string, model: string, onEvent: (e: RunEvent) 
 
 /* ---------------------------------------------------------------- 对话 */
 
-export type EnvServer = { server: string; seed: string; identity: string };
-export type Env = { env_id: string; domain: string; tasks: number; servers: EnvServer[] };
+export type ChatServer = { server: string; seed: string; user?: TaskUser };
 export type ChatSummary = {
-  id: string; title: string; domain: string; source: { env_id?: string; task_id?: string }; model: string;
+  id: string; title: string; domain: string; source: { task_id: string; mode: string }; model: string; user?: TaskUser;
   turns: number; live: boolean; created_at: string; updated_at: string;
+};
+export type Usage = { prompt: number; cache_read: number; output: number };
+/** 模型这一轮实际看到和说的内容（pi 的 transcript）。 */
+export type TranscriptItem = {
+  role: string; text?: string; toolCalls?: { name: string; args: unknown }[]; toolName?: string; isError?: boolean;
+};
+export type AssistantMessage = {
+  role: "assistant"; text: string; error: string; model: string; calls: Call[];
+  tokens: Usage; cost: number | null; ms: number; at: string;
+  usage?: Usage[]; transcript?: TranscriptItem[]; context?: number;   // 旧会话没有
 };
 export type ChatMessage =
   | { role: "user"; text: string; at: string }
   | { role: "event"; text: string; at: string }
-  | {
-      role: "assistant"; text: string; error: string; model: string; calls: Call[];
-      tokens: { prompt: number; cache_read: number; output: number }; cost: number | null; ms: number; at: string;
-    };
+  | AssistantMessage;
 export type ChatChecks = { passed: boolean; checks: Check[]; at: string };
 export type Chat = Omit<ChatSummary, "turns"> & {
-  system_prompt: string; servers: EnvServer[]; tools: string[]; draft: string; messages: ChatMessage[];
+  system_prompt: string; servers: ChatServer[]; tools: string[]; draft: string; messages: ChatMessage[];
   checks: ChatChecks | null;
 };
 export type ChatEvent =
-  | { type: "turn"; turn: number; ms: number }
+  | { type: "step_start"; step: number; ms: number }
+  | { type: "text"; step: number; delta: string }
+  | { type: "step_end"; step: number; toolCalls: string[]; usage: Usage | null; ms: number }
   | { type: "tool_start"; seq: number; tool: string; args: unknown; turn: number; ms: number }
   | { type: "tool_end"; seq: number; tool: string; ok: boolean; ms: number; turn: number; preview: string }
-  | { type: "message"; message: Extract<ChatMessage, { role: "assistant" }> }
+  | { type: "message"; message: AssistantMessage }
   | { type: "error"; message: string };
 
-export const listEnvs = (domain = "") => get<Env[]>(`/envs${domain ? `?domain=${domain}` : ""}`);
 export const listChats = () => get<ChatSummary[]>("/chats");
 export const getChat = (id: string) => get<Chat>(`/chats/${id}`);
-export const createChat = (src: { env_id?: string; task_id?: string }, model: string) =>
-  send<Chat>("POST", "/chats", { ...src, model: model || undefined });
+export const createChat = (taskId: string, mode: string, model: string) =>
+  send<Chat>("POST", "/chats", { task_id: taskId, mode: mode || undefined, model: model || undefined });
 export const resetChat = (id: string) => send<Chat>("POST", `/chats/${id}/reset`);
 export const checkChat = (id: string) => send<ChatChecks>("POST", `/chats/${id}/check`);
 export const deleteChat = (id: string) => send<null>("DELETE", `/chats/${id}`);
