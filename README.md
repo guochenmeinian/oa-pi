@@ -1,5 +1,12 @@
 # oa-pi · 基于 Pi 的企业员工助手
 
+> **已归档。** 这是原来的 oa-pi（OA 员工助手），停止开发，代码和数据保留在 `archive` 分支，不再维护。停掉的原因：没有可信的评测，没有真实的 OA 接口和员工数据，评测题和工具对不上。
+>
+> 现在的两条线：
+>
+> - `main`：**oa-gym-pi**，企业系统里的工具调用 Agent，用 EnterpriseOps-Gym 做环境和评测。
+> - `rag`：企业文档检索问答，用 EnterpriseRAG-Bench 做评测。
+
 面向企业员工的 OA 助手，参照飞书系列[《如何基于 Pi 开发自己的 Agent 项目》](https://my.feishu.cn/wiki/REE6wlLe4iQoPKkzfGQcjY6znHb)搭建：制度问答（People、Total Rewards、Finance、Legal、Security、IT 等部门的员工手册，带引用）、个人与业务数据查询（工资条、休假、团队、报销、预算、设备、系统权限），以及在对话里发起、撤回和审批申请（请假、报销、出差、采购、权限、证明信等 16 类），按员工身份做文档 ACL 和数据权限控制。
 制度语料来自 GitLab Handbook，员工与业务数据为合成数据，见 [`data/README.md`](data/README.md)。
 
