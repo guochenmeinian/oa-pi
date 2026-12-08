@@ -6,7 +6,7 @@ import { fmtMs, paramChips, pretty, toolMeta } from "@/lib/tools";
 import Icon from "./Icon";
 import styles from "./RunTrace.module.css";
 
-/* 一轮的执行过程：上下文 → 每次模型调用一行（调了哪些工具、参数和返回）→ 整理回答。
+/* 一轮的执行过程：每次模型调用一行（调了哪些工具、参数和返回）→ 整理回答。
  * 实时运行时由事件驱动，事件到一条显示一条；完成后收起为一行摘要。 */
 
 export type LiveCall = Call & { pending?: boolean };
@@ -82,9 +82,8 @@ function StepRow({ s, last, live }: { s: Step; last: boolean; live: boolean }) {
   );
 }
 
-export default function RunTrace({ steps, chips, done, live, elapsed, onGrow }: {
+export default function RunTrace({ steps, done, live, elapsed, onGrow }: {
   steps: Step[];
-  chips: string[];             // 这一轮带给模型的上下文
   done: boolean;
   live: boolean;               // 正在实时进行的这一轮：展开；历史：收起
   elapsed?: number;
@@ -118,13 +117,6 @@ export default function RunTrace({ steps, chips, done, live, elapsed, onGrow }: 
       <div className={styles.collapse}>
         <div>
           <ol className={styles.phases}>
-            <li className={`${styles.phase} ${styles.p_done}`}>
-              <span className={styles.phaseDot}><Icon name="layers" size={11} /></span>
-              <div className={styles.phaseBody}>
-                <div className={styles.phaseHead}><b>上下文</b></div>
-                <div className={styles.chips}>{chips.map(c => <span key={c}>{c}</span>)}</div>
-              </div>
-            </li>
             {steps.map((s, i) => <StepRow key={s.n} s={s} last={i === steps.length - 1} live={live && !done} />)}
             {waiting && (
               <li className={styles.ghost}>

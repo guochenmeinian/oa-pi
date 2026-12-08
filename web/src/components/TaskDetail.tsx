@@ -51,7 +51,7 @@ export default function TaskDetail({ taskId, mode, servers, onClose, onMode, onS
   return (
     <Drawer wide onClose={onClose}
       head={<Avatar seed={userSeed(user)} size={48} />}
-      title={d ? userLabel(user) || "未指定用户" : "…"}
+      title={d ? userLabel(user) || "未知用户" : "…"}
       sub={d ? <span className={s.title}>{d.domain} · <code>{taskId}</code></span> : undefined}
       foot={d && (onMode || onStart) ? (
         <>
@@ -117,7 +117,7 @@ export default function TaskDetail({ taskId, mode, servers, onClose, onMode, onS
                 <section key={x.server} className={s.card}>
                   <header>
                     <Avatar seed={userSeed(x.user)} size={34} />
-                    <div><b>{x.server}</b><small>{userLabel(x.user) || "未指定用户"} · {x.url}</small></div>
+                    <div><b>{x.server}</b><small>{userLabel(x.user) || "未知用户"} · {x.url}</small></div>
                     <span className={up(x.server) ? s.on : s.off}>{up(x.server) ? "在线" : "离线"}</span>
                   </header>
                   <table className={s.kv}>

@@ -1,21 +1,7 @@
-# Python
-__pycache__/
-*.py[cod]
-*.egg-info/
-.eggs/
-build/
-dist/
-.venv/
-venv/
-.pytest_cache/
-.mypy_cache/
-.ruff_cache/
-.coverage
-htmlcov/
-
 # Node
 node_modules/
-web/dist/
+dist/
+*.tsbuildinfo
 .npm-cache/
 .next/
 out/
@@ -23,7 +9,7 @@ out/
 # Env / secrets
 .env
 .env.local
-backend/.env
+agent/.env
 *.pem
 
 # Data / runtime：EnterpriseOps-Gym 数据是 CC-BY-NC，不进 git，make gym-data 重建

@@ -1,35 +1,20 @@
 # 开发覆盖：挂载源码、热重载。make dev = docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build -V
-#   backend   挂载 backend/，uvicorn --reload；装了 pytest（make test 在容器里跑）
-#   pi-agent  挂载 src/，tsx watch
+#   agent     挂载 agent/src、agent/test，tsx watch；装了开发依赖（make test 在容器里跑）
 #   web       挂载 web/，next dev
 # node_modules / .next 用匿名卷，不和宿主机混用；-V 让依赖变更后重新初始化。
 services:
-  backend:
-    build:
-      args:
-        INSTALL_DEV: "true"
-    image: oa-gym-backend:dev
-    restart: "no"
-    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload", "--reload-dir", "app"]
-    volumes: !override
-      - ./backend/app:/app/app
-      - ./backend/scripts:/app/scripts
-      - ./backend/tests:/app/tests
-      - ./backend/conftest.py:/app/conftest.py
-      - ./backend/pyproject.toml:/app/pyproject.toml
-      - ./data:/data
-
-  pi-agent:
+  agent:
     build:
       target: build
-    image: oa-gym-pi-agent:dev
+    image: oa-gym-agent:dev
     restart: "no"
     command: ["npx", "tsx", "watch", "src/index.ts"]
     environment:
       NODE_ENV: development
-    volumes:
-      - ./services/pi-agent:/app
-      - /app/node_modules
+    volumes: !override
+      - ./agent/src:/app/src
+      - ./agent/test:/app/test
+      - ./data:/data
 
   web:
     build:
@@ -40,7 +25,7 @@ services:
     environment:
       NODE_ENV: development
       NEXT_TELEMETRY_DISABLED: "1"
-      BACKEND_URL: http://backend:8000
+      BACKEND_URL: http://agent:8000
     volumes:
       - ./web:/app
       - /app/node_modules

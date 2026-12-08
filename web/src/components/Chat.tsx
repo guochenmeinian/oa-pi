@@ -39,12 +39,11 @@ function setUrl(id: string) {
 }
 
 /* ---------- 一轮回答：执行过程（逐步）→ 答案（流式）→ 操作 ---------- */
-function AssistantTurn({ m, steps, live, pendingSince, chips, onLog, onGrow }: {
+function AssistantTurn({ m, steps, live, pendingSince, onLog, onGrow }: {
   m: AssistantMessage | null;          // null = 还在跑
   steps: Step[];
   live: boolean;
   pendingSince?: number;
-  chips: string[];
   onLog: () => void;
   onGrow: () => void;
 }) {
@@ -78,7 +77,7 @@ function AssistantTurn({ m, steps, live, pendingSince, chips, onLog, onGrow }: {
           : <span className={`${styles.badge} ${styles.badgeQuiet}`}>未调用工具</span>}
       </div>
 
-      <RunTrace steps={steps} chips={chips} done={done} live={live} elapsed={elapsed} onGrow={onGrow} />
+      <RunTrace steps={steps} done={done} live={live} elapsed={elapsed} onGrow={onGrow} />
 
       {!done && streaming && <div className={styles.answerBody}><Markdown text={streaming} /><i className={styles.caret} /></div>}
       {done && (
@@ -152,11 +151,18 @@ export default function Chat() {
     return () => { stale = true; };
   }, [chatId]);
 
+  // 只有停在底部附近时才跟随新内容滚动；用户往上翻了就不打扰
+  const stick = useRef(true);
+  const onScroll = useCallback(() => {
+    const el = listRef.current;
+    if (el) stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
+  }, []);
   const scrollDown = useCallback(() => {
     const el = listRef.current;
-    if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+    if (el && stick.current) el.scrollTop = el.scrollHeight;
   }, []);
   useEffect(() => { scrollDown(); }, [chat?.messages.length, chat?.checks, scrollDown]);
+  useEffect(() => { stick.current = true; }, [chatId]);
   useEffect(() => {
     const el = inputRef.current;
     if (el) { el.style.height = "auto"; el.style.height = `${Math.min(el.scrollHeight, 200)}px`; }
@@ -205,6 +211,7 @@ export default function Chat() {
     const text = (forced ?? input).trim();
     if (!chat || !text || pending || !chat.live) return;
     setErr(""); setInput("");
+    stick.current = true;
     setChat(c => c && { ...c, draft: "", messages: [...c.messages, { role: "user", text, at: new Date().toISOString() }] });
     setPending({ steps: [], started: Date.now(), final: null });
     const ctrl = new AbortController();
@@ -267,23 +274,6 @@ export default function Chat() {
     setBusy(""); setAsk(null);
   }
   const togglePick = (id: string) => setPicked(p => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; });
-
-  /* 每轮带给模型的上下文 */
-  function chipsFor(idx: number): string[] {
-    if (!chat) return [];
-    const a = chat.messages[idx];
-    let ctx: number | null = a && a.role === "assistant" && a.context != null ? a.context : null;
-    if (ctx == null) {
-      let earlier = 0;
-      for (let i = idx - 1; i >= 0 && chat.messages[i].role !== "event"; i--) if (chat.messages[i].role === "assistant") earlier++;
-      if (!earlier) ctx = 0;
-    }
-    return [
-      `system prompt ${num(chat.system_prompt.length)} 字`,
-      `${chat.tools.length} 个工具`,
-      ctx === 0 ? "第一轮" : ctx == null ? "带上之前的对话" : `之前的 ${ctx} 条消息`,
-    ];
-  }
 
   const hasMessages = !!chat && (chat.messages.length > 0 || !!pending);
   const pendingIdx = chat ? chat.messages.length : 0;
@@ -375,7 +365,7 @@ export default function Chat() {
 
         {err && <div className={styles.toast} onClick={() => setErr("")}><Icon name="alert" size={14} />{err}</div>}
 
-        <main className={`${styles.thread} ${!chatId ? styles.threadWide : hasMessages ? "" : styles.threadEmpty}`} ref={listRef}>
+        <main className={`${styles.thread} ${!chatId ? styles.threadWide : hasMessages ? "" : styles.threadEmpty}`} ref={listRef} onScroll={onScroll}>
           {!chatId && (
             <div className={styles.hero}>
               <div className={styles.heroKicker}>EnterpriseOps-Gym · {tasks.length} tasks · {servers.length} MCP servers</div>
@@ -406,7 +396,7 @@ export default function Chat() {
                     style={{ animationDelay: `${Math.min(i, 16) * 25}ms` }}>
                     <span className={styles.taskWho}>
                       <Avatar seed={userSeed(t.user)} size={22} />
-                      <b>{userLabel(t.user) || "未指定用户"}</b>
+                      <b>{userLabel(t.user) || "未知用户"}</b>
                       {t.user?.name && t.user.email && <small>{t.user.email}</small>}
                     </span>
                     <p>{t.prompt}</p>
@@ -438,7 +428,7 @@ export default function Chat() {
                 <div className={styles.idMain}>
                   <Avatar seed={userSeed(chat.user)} size={40} />
                   <div>
-                    <b>{userLabel(chat.user) || "未指定用户"}{chat.user?.name && chat.user.email ? <em> {chat.user.email}</em> : null}</b>
+                    <b>{userLabel(chat.user) || "未知用户"}{chat.user?.name && chat.user.email ? <em> {chat.user.email}</em> : null}</b>
                     <small>{chat.servers.map(x => `${x.server} · ${x.seed}`).join("  ·  ")}</small>
                   </div>
                   <button className={styles.idMore} onClick={() => setTaskDrawer(chat.source.task_id)}>题目详情<Icon name="arrow" size={13} /></button>
@@ -457,12 +447,11 @@ export default function Chat() {
           ) : m.role === "event" ? (
             <div key={i} className={styles.event}><Icon name="refresh" size={12} />{m.text}</div>
           ) : (
-            <AssistantTurn key={i} m={m} steps={stepsOf(m)} live={false} chips={chipsFor(i)}
+            <AssistantTurn key={i} m={m} steps={stepsOf(m)} live={false}
               onLog={() => setLog({ focus: i })} onGrow={scrollDown} />
           ))}
           {chat && pending && (
-            <AssistantTurn key={pendingIdx} m={pending.final} steps={pending.steps} live pendingSince={pending.started}
-              chips={chipsFor(pendingIdx)} onLog={() => setLog({ focus: pendingIdx })} onGrow={scrollDown} />
+            <AssistantTurn key={pendingIdx} m={pending.final} steps={pending.steps} live pendingSince={pending.started} onLog={() => setLog({ focus: pendingIdx })} onGrow={scrollDown} />
           )}
 
           {chat?.checks && (

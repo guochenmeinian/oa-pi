@@ -1,23 +1,23 @@
-# oa-gym-pi · 全栈编排：EnterpriseOps-Gym 7 个领域 MCP 服务 + Python 后端 + pi 智能体服务 + Next.js 前端
+# oa-gym-pi · 全栈编排：EnterpriseOps-Gym 7 个领域 MCP 服务 + Redis + agent 服务（TypeScript，基于 pi）+ Next.js 前端
 #
 #   cp .env.example .env        # 填 LLM_*（或 DEEPSEEK_API_KEY）、INTERNAL_API_TOKEN
-#   make gym-data               # 首次：导入题目和种子库到 data/gym（见 backend/scripts/gym_import.py）
+#   make gym-data               # 首次：导入题目和种子库到 data/gym（见 agent/src/cli/import.ts）
 #   docker compose up -d --build
 #
 # gym 镜像来自 EnterpriseOps-Gym README（个人 Docker Hub 账号发布，仅 linux/amd64；Apple 芯片上走模拟，较慢）。
-# 端口与题目里写的 localhost:<port> 一致，所以宿主机上的脚本（gym_preflight / gym_eval）可以直接连；
-# 容器里的后端通过 GYM_URL_<服务名> 改连服务名。
+# 端口与题目里写的 localhost:<port> 一致，所以宿主机上的脚本（npm run eval / preflight）可以直接连；
+# 容器里的 agent 通过 GYM_URL_<服务名> 改连服务名。
 name: oa-gym
 
 x-gym: &gym
   restart: unless-stopped
   platform: linux/amd64
 
-# 模型 key 等配置：根目录 .env 必需；backend/.env（可选）里的同名变量覆盖它，与本地直接跑后端时的读取顺序一致
+# 模型 key 等配置：根目录 .env 必需；agent/.env（可选）里的同名变量覆盖它
 x-env-files: &env-files
   - path: .env
     required: true
-  - path: backend/.env
+  - path: agent/.env
     required: false
 
 services:
@@ -50,16 +50,33 @@ services:
     image: shivakrishnareddyma225/enterpriseops-gym-mcp-drive:latest
     ports: ["127.0.0.1:8009:8005"]
 
-  backend:
+  # 共享状态：环境租约（会话的库、闲置回收）、会话锁、tools/list 缓存。
+  # 开 AOF 持久化：Redis 自己重启也不丢租约，否则库会变成没人登记的孤儿。
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec"]
+    ports:
+      - "127.0.0.1:${REDIS_HOST_PORT:-6379}:6379"   # 宿主机上跑 npm run dev / eval 时用
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  agent:
     build:
-      context: .
-      dockerfile: backend/Dockerfile
-    image: oa-gym-backend:latest
+      context: ./agent
+    image: oa-gym-agent:latest
     restart: unless-stopped
     env_file: *env-files
     environment:
-      PI_AGENT_URL: http://pi-agent:8100
+      PORT: 8000
+      HOST: 0.0.0.0
       OA_DATA_DIR: /data
+      REDIS_URL: redis://redis:6379
       GYM_URL_SN_CSM_SERVER: http://gym-csm:8005
       GYM_URL_GYM_TEAMS_MCP: http://gym-teams:8005
       GYM_URL_GYM_CALENDAR: http://gym-calendar:8003
@@ -68,31 +85,31 @@ services:
       GYM_URL_SN_HR_INTERNAL: http://gym-hr:8005
       GYM_URL_GYM_GOOGLE_DRIVE_MCP: http://gym-drive:8005
     ports:
-      - "127.0.0.1:${BACKEND_HOST_PORT:-8000}:8000"
+      - "127.0.0.1:${AGENT_HOST_PORT:-8000}:8000"
     volumes:
-      - ./data:/data          # data/gym（题目 + 种子库）只读使用，data/runs 写运行记录
-    depends_on: [gym-csm, gym-teams, gym-calendar, gym-email, gym-itsm, gym-hr, gym-drive]
-
-  pi-agent:
-    build:
-      context: ./services/pi-agent
-    image: oa-gym-pi-agent:latest
-    restart: unless-stopped
-    env_file: *env-files
-    environment:
-      PORT: 8100
-      HOST: 0.0.0.0
-      BACKEND_URL: http://backend:8000
+      - ./data:/data          # data/gym（题目 + 种子库）只读使用，data/runs、data/chats 写记录
+    depends_on:
+      redis: { condition: service_healthy }
+      gym-csm: { condition: service_started }
+      gym-teams: { condition: service_started }
+      gym-calendar: { condition: service_started }
+      gym-email: { condition: service_started }
+      gym-itsm: { condition: service_started }
+      gym-hr: { condition: service_started }
+      gym-drive: { condition: service_started }
 
   web:
     build:
       context: ./web
       args:
-        BACKEND_URL: http://backend:8000
+        BACKEND_URL: http://agent:8000
     image: oa-gym-web:latest
     restart: unless-stopped
     environment:
       PORT: 3000
     ports:
       - "127.0.0.1:${WEB_HOST_PORT:-3000}:3000"
-    depends_on: [backend, pi-agent]
+    depends_on: [agent]
+
+volumes:
+  redis-data:

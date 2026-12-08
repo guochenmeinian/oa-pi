@@ -30,6 +30,22 @@
 | teams | 61 | gym-teams-mcp |
 | hybrid | 88 | 以上若干个组合 |
 
+数据规模：
+
+- 3,496 条 verifier。oracle 模式下平均每题 7.6 个工具。
+- 4 个 mode 用的是同一批题，区别只在工具数：
+  - `oracle` 只给这道题需要的工具；
+  - `plus_5_tools`、`plus_10_tools`、`plus_15_tools` 再混入 5、10、15 个干扰工具。
+  - 例如第一道 HR 题，4 个 mode 下分别是 12、17、22、27 个工具。
+- 76 份种子库（SQL 快照），共 76.7 MB，最大的一份 4.1 MB。
+
+数据之间是否相通：
+
+- **同一领域内共用快照。** 种子库复用很多，例如 `hr/dbs/db_1765227945688_occ0a7ed3.sql` 有 90 道 HR 题在用。这些题面对的是同一家公司、同一批人。
+- **跨领域不相通。** 没有任何一份种子库被两个领域同时使用。
+- **hybrid 题跨两个服务。** 561 道题只连 1 个服务，88 道 hybrid 题连 2 个，并且每个服务各用一份 hybrid 专用库。两个库之间没有外键，只靠同一个人串起来。例如一道题同时连 `gym-calendar` 和 `sn-csm-server`，两边的身份都是 `aaron.le@servicenow.com`。
+- **运行时互相隔离。** 每次运行都从快照新建一个库，A 题改的数据 B 题看不到。
+
 每个领域服务是一个 Docker 容器，对外提供：
 
 - MCP 工具：JSON-RPC 接口 `/mcp`，请求头 `x-database-id` 指定库，用户身份也放在请求头里。
@@ -58,6 +74,24 @@
 }
 ```
 
+`gym_servers_config` 是这道题要连的服务清单，每项一个服务：
+
+| 字段 | 含义 |
+|---|---|
+| `mcp_server_name` | 用 7 个服务里的哪一个 |
+| `mcp_server_url` | 原论文环境里的地址。我们按服务名映射到 compose 里的容器 |
+| `seed_database_file` | 种子库，即这道题开始时公司里的全部数据（员工、工单、邮件、日程等）。每次运行都用它新建一个库 |
+| `context` | 身份请求头，每次工具调用都带上。服务端拿 token 去种子库的用户表里查出"我是谁"，再据此判断权限 |
+| `user_info` | 可选，直接写明用户的 name、email、id |
+
+界面上显示的用户名和头像，按以下顺序取：
+
+1. `user_info`；
+2. 请求头里的邮箱；
+3. 用 token 去种子库的用户表里查。
+
+例如 `hr_token_sarah_chen_001` 查出来是 Sarah Chen。649 道题里只有 3 道查不到身份，显示为"未知用户"。
+
 这道题上 gpt-5.4-mini 跑了 8 次工具调用：
 
 1. 建服务、建 case、建 task、加 checklist；
@@ -68,19 +102,26 @@
 
 ## 架构
 
+一个 TypeScript 服务（`agent/`，基于 [pi](https://github.com/earendil-works/pi)）加上 web 和 7 个 gym 容器。agent 内部分三层，Agent 只通过 `tools` 和 `callTool` 两个接口碰沙盒：
+
 ```
   web（Next.js）  对话 /：会话列表、多轮对话、每轮的工具轨迹     评测 /eval：题目、运行、检查结果
         │ POST /api/v1/chats/{id}/messages（SSE）                    │ POST /api/v1/runs/stream（SSE）
         ▼                                                            ▼
-  backend（FastAPI，只管环境）
-    Episode = 一个环境：建库 → MCP initialize / tools/list → 过滤工具 → 执行工具调用 → 判分 → 删库
-      对话：一个会话一个 Episode，库保留到重置或删除；pi 的上下文存在会话里，每轮传回
+  agent（Node + TypeScript，一个进程）
+    api/        HTTP 路由、SSE
+    store/      会话（data/chats）、运行记录（data/runs）
+    harness/    一轮 Agent：pi-agent-core 的 Agent 循环、步数预算、用量（prompt / cache_read / output）
+        │ tools（名字 + JSON Schema）     ▲ callTool(name, args) → {ok, text}
+        ▼                                 │
+    sandbox/    Episode = 一个环境：建库 → MCP initialize / tools/list → 过滤工具 → 执行工具调用 → 判分 → 删库
+      对话：一个会话一个 Episode，库保留到重置或删除；Agent 的上下文存在会话里，每轮传回
       评测：一道题一个 Episode，一轮，跑完判分、删库、写 data/runs/<run_id>.json
-        │ POST /v1/agent/loop（规则、指令、工具、history）     ▲ POST /api/v1/internal/tools/{name}（run_id）
-        ▼                                                      │
-  pi-agent（TypeScript，pi-agent-core）：唯一的 Agent 循环 ── 模型决定调工具 ─┘
-                                                                → backend 按 run_id 找回 Episode → MCP tools/call
+        │ HTTP：/api/seed-database · /mcp（x-database-id）· /api/sql-runner
+        ▼
   7 个 gym 容器（csm / teams / calendar / email / itsm / hr / drive）
+
+  redis：环境租约、会话锁、工具列表缓存（见下面“状态与 Redis”）
 ```
 
 **和官方 ReAct 基线保持一致**，这样分数可以和论文直接比：
@@ -88,42 +129,68 @@
 - system 用题目自带的 `system_prompt`；
 - user 用 `user_prompt`；
 - 工具是 `selected_tools − restricted_tools`；
-- 最多 50 步；
-- 判分是严格比较，`1 != "1"`。
+- 最多 50 次模型调用，每次都给全部工具；第 50 次如果还调工具，执行完就停（官方 `react.py` 就是这样，没有“最后一步收尾”）；
+- `temperature=0`、`max_tokens=4096`，模型调用失败最多试 3 次（指数退避加抖动）；
+- 发给模型的工具 schema 先过官方的 `_clean_json_schema`（`["string","null"]` → `"string"` 并移出 required 等）；
+- 工具名原样（不改大小写）；模型看到的工具结果是 `json.dumps(MCP result)`：`{"content": [{"type": "text", "text": "..."}], "isError": false}`；
+- 判分是严格比较，`1 != "1"`；`contains` 是 `expected in str(actual)`，`str` 按 Python 的写法（`None`、单引号）。
 
-**Agent 循环只有一套，在 pi 里**。backend 只管环境：建库、执行工具、判分、存记录。
+这些都集中在 `agent/src/harness/bench.ts` 和 `agent/src/sandbox/gym.ts`。
 
-pi 本身不存状态，多轮对话这样实现：
+**有意不同的两处。**
 
-1. 每一轮结束，pi 把完整的消息上下文返回给 backend。
-2. backend 把它存在会话里。
-3. 下一轮把它作为 `history` 原样传回给 pi。
+一是**参数校验**：官方把模型给的参数原样交给 gym；我们先按 gym 的原始 schema 校验并做类型转换（`"1"` → `1`），缺必填参数这类错误直接回给模型（`Validation failed for tool ...`），不打到 gym。
 
-pi 不可用或中途失败时，这一轮直接记失败。库可能已经被改过，所以不在同一个库上重跑。
+二是**只读工具并行**。 模型一步里经常同时调几个工具。官方一律按顺序执行；我们看这一批里有没有写工具：
+
+| 这一步调了 | 执行方式 | 例子 |
+|---|---|---|
+| 全是只读工具 | 并发 | `get_user` + `list_groups` + `count_open_tickets` |
+| 有一个写工具 | 整批按模型给的顺序串行 | `get_user` + `update_user` |
+
+只读工具之间没有先后依赖，并发不改变结果，只是快。gym 的工具没有 `readOnlyHint` 之类的标注，所以按名字的动词判断（`isReadOnlyTool`）：
+
+- 只读：`get_ list_ find_ count_ avg_ average_ total_ retrieve_ fetch_ query_ search_ check_` 开头，或 `_count` 结尾；`email_` 是领域前缀，看第二个词。455 个工具里 200 个。
+- 其余都当写（255 个）：`update_ create_ delete_ add_ remove_ send_ set_ register_ link_ watch_ patch_ …`，没见过的动词也算写，宁可慢不冒并发写的风险。
+
+## 状态与 Redis
+
+服务进程里不放需要活过重启的状态，这些都在 Redis 里（`agent/src/store/kv.ts`、`agent/src/sandbox/leases.ts`）：
+
+| 键 | 类型 | TTL | 作用 |
+|---|---|---|---|
+| `oa:envs` | 哈希表 | 不过期 | 环境登记：环境 id → 各服务的 `database_id` |
+| `oa:env:<id>` | 字符串 | `ENV_TTL`（默认 2 小时），每次使用续期 | 租约：存在就说明环境还活着 |
+| `oa:lock:chat:<id>` | 字符串 | 单轮上限 + 1 分钟 | 会话锁，`SET NX PX` 加锁，Lua 比较后删除 |
+| `oa:tools:<服务名>` | 字符串 | 1 小时 | tools/list 结果缓存 |
+
+- **服务重启**不删库。会话下次被用到时，按登记的 `database_id` 接回原来的库。接回前先用 SQL 确认库还在，因为 gym 的 MCP 接口遇到不存在的库会悄悄建一个空库。
+- **闲置过期**：回收器每分钟扫一次 `oa:envs`，把租约已经过期的环境的库删掉。评测跑题时也会登记，进程中途被杀，库同样会被回收。
+- 没配 `REDIS_URL` 时退回内存实现，行为和以前一样（重启就丢）。
+
+多轮对话：每一轮结束时，pi 的完整消息上下文存进会话（`data/chats/<id>.json` 的 `history`），下一轮原样传回。
+Agent 中途失败时这一轮直接记失败，上下文不更新。库可能已经被改过，所以不在同一个库上重跑。
 
 ## 对话
 
-浏览器打开 http://localhost:3000 ，点"新对话"，先选领域和环境。
+浏览器打开 http://localhost:3000 ，点"新对话"。
 
-**环境**是"某个领域的一个种子库 + 一个用户身份"，取自题目里出现过的配置，共 214 套。比如 hr 领域最常用的一套：
+先选题：
+- 可以按领域筛选，也可以搜索；
+- 可以切换 mode（oracle、+5、+10、+15）；
+- 点一道题卡片，能看到它的全部原始字段：`user_prompt`、工具、`gym_servers_config`（含种子库每张表的行数）、`system_prompt`、verifiers。
 
-- 种子库：`db_1765227945688_occ0a7ed3`
-- 身份：`USER_039`
-- 有 50 道题用它
+**一个对话 = 一道题 + 一个 mode + 一个专属的库**：
 
-**开对话时**：
+- 按这道题的 `gym_servers_config` 新建库，用户身份也取自题目；
+- 工具 = 这个 mode 下的 `selected_tools − restricted_tools`，system prompt 用题目自带的；
+- 题目指令预填在输入框里，可以照发，也可以改；
+- 每说一句话是一轮，Agent 带着之前的完整上下文调工具、回答，和评测用的是同一套 harness；
+- 执行过程逐步流式显示：每次模型调用一行，包括调了哪些工具、参数和返回；回答完成后，执行过程收起为一行摘要；
+- 随时可以点"跑 verifiers"，在当前库上跑这道题的 SQL 检查；
+- 历史对话支持多选删除。
 
-- 新建一个专属的库；
-- Agent 拿到这个服务的全部工具（hr 有 89 个）；
-- 领域规则用这套环境下最常见的 system_prompt。
-
-库一直保留，直到你"重置环境"或删除对话。
-
-**也可以从评测页的某道题"在对话里打开"**：
-
-- 用这道题的规则、库和工具；
-- 题目指令预填在输入框里；
-- 随时可以点"检查"，在当前库上跑这道题的 SQL 检查。
+库一直保留，直到你"重置环境"、删除对话，或闲置超过 `ENV_TTL` 被回收。
 
 适合复现失败、追问模型为什么这样做。例如 calendar 题 `…bca89e7d_3e81ece9`：
 
@@ -137,13 +204,13 @@ pi 不可用或中途失败时，这一轮直接记失败。库可能已经被�
 cp .env.example .env
 ```
 
-在 `.env` 里填一个对话模型的 key（`LLM_*` 或 `DEEPSEEK_API_KEY`），再填 `INTERNAL_API_TOKEN`。
+在 `.env` 里填一个对话模型的 key（`LLM_*` 或 `DEEPSEEK_API_KEY`）。想放在单独的文件里也可以写进 `agent/.env`，它的同名变量优先。
 
 ```bash
 make gym-data
 ```
 
-下载题目和种子库，导入到 `data/gym/`（约 650 题、76 个种子库）。
+下载题目和种子库，导入到 `data/gym/`（约 650 题、76 个种子库）。在宿主机上跑，需要 Node ≥ 22。
 
 ```bash
 make gym-pull
@@ -184,7 +251,7 @@ make preflight D=hr
 make eval D=hr N=20
 ```
 
-在 backend 容器里跑，经后端 API 走 pi（pi 回调工具时，后端要在自己进程里找到这道题的库）。
+在 agent 容器里跑。题目直接在脚本进程里跑（沙盒层和 harness 在同一个包里），不需要经过 HTTP 服务。
 
 ```bash
 make eval D=all M=deepseek-v4-pro C=4
@@ -192,10 +259,10 @@ make eval D=all M=deepseek-v4-pro C=4
 
 跑全部领域，指定模型，并发 4。
 
-在宿主机上跑脚本也行，但它只是客户端，后端和 pi 要在跑：
+在宿主机上跑也行（gym 容器要在跑，地址用题目里写的 `localhost:<port>`）：
 
 ```bash
-PYTHONPATH=backend python3 backend/scripts/gym_eval.py --domain hr --api http://localhost:8000 --resume
+cd agent && npm run eval -- --domain hr --limit 20 --resume
 ```
 
 每题一条运行记录，写在 `data/runs/<run_id>.json`（摘要追加到 `data/runs/index.jsonl`）。汇总报告写在 `data/reports/gym_<tag>.json`，含 token 用量；`.env` 里配了 `MODEL_PRICES` 时还有费用估算。
@@ -215,26 +282,28 @@ PYTHONPATH=backend python3 backend/scripts/gym_eval.py --domain hr --api http://
 ## 目录
 
 ```
-backend/app/
-  config.py         环境变量配置；DATA_DIR（data/ 或容器里的 /data）
-  llm.py            模型目录（主模型 + 中转站多模型，单价）与 chat/completions 客户端
-  gym/client.py     一个 gym 服务：建库 / 删库、MCP（JSON 或 SSE 响应）、SQL；取值与比较规则与官方 verifier 一致
-  gym/tasks.py      加载题目与质检标记、按题构造服务、跑 verifiers、整理对话用的环境
-  agent/episode.py  一个环境：建库 → 发现并过滤工具 → 执行工具调用 → 判分 → 删库，记全部轨迹
-  agent/loop.py     一轮：把规则、指令、工具和历史交给 pi
-  agent/pi.py       pi-agent 客户端
-  chat.py           会话：一个会话一个库，多轮，重置 / 检查 / 删除
-  agent/runner.py   跑一道题并保存（API 和评测脚本共用）
-  runs.py           运行记录：<run_id>.json + index.jsonl 摘要
-  main.py           API
-backend/scripts/    gym_import.py · gym_preflight.py · gym_eval.py
-backend/tests/      假 gym 服务（httpx.MockTransport）+ 剧本式假 pi，测评测和多轮对话的完整流程
-services/pi-agent/  pi Agent 运行时（Fastify，只有 /v1/agent/loop）
-web/                Next.js：对话（/）和评测（/eval）
-data/gym/           题目与种子库（不进 git，task_flags.json 除外）
-data/runs/          运行记录（不进 git）
-data/chats/         会话（不进 git）
-data/reports/       评测汇总
+agent/src/
+  config.ts           环境变量配置；dataDir（data/ 或容器里的 /data）
+  models.ts           模型目录（主模型 + 中转站多模型，单价）与 pi-ai 注册
+  sandbox/gym.ts      一个 gym 服务：建库 / 删库、MCP（JSON 或 SSE 响应）、SQL；取值与比较规则与官方 verifier 一致
+  sandbox/tasks.ts    题库：加载题目与质检标记、按题构造服务、跑 verifiers、种子库表行数、题目里的用户身份
+  sandbox/episode.ts  一个环境：建库 → 发现并过滤工具 → 执行工具调用 → 判分 → 删库，记全部工具调用
+  harness/loop.ts     一轮 Agent（pi-agent-core）：步数上限、读写分批执行、流式事件、用量和 transcript 提取
+  harness/bench.ts    与官方对齐的细节：采样参数、重试、schema 清洗、工具读写分类
+  harness/run.ts      评测跑一道题并生成记录（API 和评测脚本共用）
+  store/chats.ts      会话：一个会话一个库，多轮，重置 / 检查 / 删除
+  store/runs.ts       运行记录：<run_id>.json + index.jsonl 摘要
+  store/kv.ts         KV 接口：Redis 实现 + 内存实现（测试用），分布式锁
+  sandbox/leases.ts   环境租约与回收器
+  api/server.ts       HTTP API（Fastify）
+  cli/                import.ts（导入数据）· preflight.ts（题目质检）· eval.ts（批量评测）
+  doctor.ts           自检：模型连通 + 一轮工具调用
+agent/test/           假 gym 服务（注入的 fetch）+ 剧本式假 Agent + 可快进的时钟，测评测、多轮对话、重启接回、过期回收
+web/                  Next.js：对话（/）和评测（/eval）
+data/gym/             题目与种子库（不进 git，task_flags.json 除外）
+data/runs/            运行记录（不进 git）
+data/chats/           会话（不进 git）
+data/reports/         评测汇总
 ```
 
 ## 开发
@@ -249,13 +318,19 @@ make dev
 make test
 ```
 
-在容器里跑后端 pytest。
+在容器里跑 agent 的单元测试（`node --test`）。也可以在宿主机上 `cd agent && npm test`。
 
 ```bash
 make typecheck
 ```
 
-web 和 pi-agent 的 TypeScript 类型检查。
+web 和 agent 的 TypeScript 类型检查。
+
+```bash
+make doctor M=gpt-5.5
+```
+
+自检：模型能不能连上，一轮工具调用能不能跑通。
 
 ## 许可
 
