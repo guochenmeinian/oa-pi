@@ -1,26 +1,28 @@
 # oa-gym-pi
 
-公司内部助手的多 agent harness：调度 agent 接员工的请求，拆给各业务系统的 agent 去做。
-沙盒和题目来自 [EnterpriseOps-Gym](https://github.com/ServiceNow/EnterpriseOps-Gym)，判分用题目自带的 SQL 检查。
+这是一个基于 [pi](https://github.com/earendil-works/pi) 二次开发的企业多 Agent 助手，员工用一句话提出需求后，调度 Agent 会把需求拆成子任务交给 HR、ITSM、CSM、Calendar 四个系统的业务 Agent 去完成。沙盒和测试题来自 [EnterpriseOps-Gym](https://github.com/ServiceNow/EnterpriseOps-Gym)，每道题用题目自带的 SQL 检查最终的数据库状态来判分。
 
 ![对话](docs/images/chat.png)
 
 ## 场景
 
-一家 100 人的公司，四个系统：**HR、ITSM、CSM、Calendar**。员工用自己的身份登录，每个系统按他在那里的角色给权限。
+一家 100 人的公司有 HR、ITSM、CSM、Calendar 四个系统，员工用自己的身份登录后，每个系统按他在该系统里的角色给出权限。
 
-例：Karen Watkins 说"Robin 离职了，开个 HR case，再开一张 IT 工单写上 case 号，约个离职面谈"。
+例如 Karen Watkins 说"Robin 离职了，开个 HR case，再开一张 IT 工单写上 case 号，约个离职面谈"，助手会按下面的步骤完成：
 
-| 步 | 调度 | 业务 agent |
+| 步 | 调度 Agent | 业务 Agent |
 |---|---|---|
 | 1 | `delegate(hr, "给 Robin Monroe 开离职 case")` | HR：查人 → 建 case → `report {case: "HRC0001234"}` |
 | 2 | `delegate(itsm, "开工单", {hr_case})` ‖ `delegate(calendar, "约离职面谈")` | 两个并行 |
 | 3 | 汇总回答员工 | |
 
-- **调度**只有 `delegate` 工具：互不依赖的子任务同一步并行发，有依赖的等 report 回来再发；分不清归哪个系统时先问员工。
-- **业务 agent** 每次分派都是全新上下文，只看得到自己系统的工具，做完 `report({status, summary, facts})`；没调 report 就结束时，接着它的上下文提醒一次。
-- **按需加载**：业务 agent 一开始只拿到本系统的工具目录（每个一行）和几个常用查询，用 `load_tools` 加载要用的工具和业务 skill。
-- **写操作**执行前要员工在界面上点"批准"；业务 agent 改过库又报 done 时，另起一个只读的复核 agent 查库，有问题退回去改（最多两次）。
+## 做了什么
+
+- **多 Agent 编排**：调度 Agent 只有 `delegate` 一个工具，它把互不依赖的子任务在同一步并行发出，把需要上游结果的子任务等 report 回来后带着结果再发，并在分不清请求归哪个系统时先向员工确认。
+- **业务 Agent**：每次分派都从全新的上下文开始，只能看到自己系统的工具，完成后通过 `report({status, summary, facts})` 交回结果，没有交回就结束时会接着它自己的上下文被提醒补交一次。
+- **按需加载**：业务 Agent 一开始只拿到本系统每个工具一行的目录和几个常用查询，再通过 `load_tools` 加载要用的工具和业务 skill，首步上下文因此从全量工具定义的约 2 万 token 降到中位数约 5.8k token，缓存命中率约 84%。
+- **上下文压缩**：每个 Agent 都会去掉工具结果里的外壳和空字段并把较早轮次的大结果折叠成一行占位，调度 Agent 只看业务 Agent 交回的 report，所以长对话的输入 token 不会一直增长。
+- **校验与安全**：调用未加载的工具或填错参数名的请求会被拦下，写操作执行前需要员工在界面上批准，业务 Agent 改过数据库并报告完成后由只读的复核 Agent 查库确认，发现问题就退回修改，每次分派最多退回两次。
 
 ## 架构
 
@@ -37,11 +39,7 @@ flowchart LR
   harness -. OTel .-> lf[Langfuse]
 ```
 
-- harness 和 sandbox 之间只有工具列表和 `callTool(name, args)`，不关心背后是哪个系统。
-- 一个会话一套库（按种子 SQL 新建，删会话一起删）；评测每题一套，跑完即删。
-- 模型文字、工具调用、分派和 report 都经 SSE 实时推给前端。
-
-为什么这样分层、每层的取舍和实测数据，见 [docs/architecture.md](docs/architecture.md)。
+harness 和 sandbox 之间只通过工具列表和 `callTool(name, args)` 交互，所以 harness 不需要知道背后是哪个系统。每个会话会按种子 SQL 新建一套数据库并在删除会话时一起删掉，评测时每道题也单独建库并在跑完后删掉。模型输出、工具调用、分派和 report 都通过 SSE 实时推给前端。每层的取舍和实测数据见 [docs/architecture.md](docs/architecture.md)。
 
 ## 技术栈
 
@@ -56,7 +54,7 @@ flowchart LR
 
 ## 可观测
 
-`.env` 里设 `COMPOSE_PROFILES=obs` 会一起起 Langfuse（http://localhost:3100）。每次对话、评测都是一条 trace，分派、工具调用、token 和耗时逐层展开。
+在 `.env` 里设置 `COMPOSE_PROFILES=obs` 会同时启动 Langfuse（http://localhost:3100），每次对话和评测都会记成一条 trace，分派、工具调用、token 和耗时都可以逐层展开查看。
 
 ![Langfuse](docs/images/langfuse.webp)
 
@@ -68,52 +66,27 @@ make gym-data                        # 下载题目和种子库到 data/gym（No
 docker compose up -d --build         # http://localhost:3000
 ```
 
-`make dev` 开发模式（挂源码、热重载），`make down` 停掉。
+`make dev` 以开发模式启动并挂载源码热重载，`make down` 停止所有服务。
 
 ## 评测
 
 ```bash
 docker compose exec agent node dist/cli/eval.js --sample 20     # 不给 --sample 跑全部
+python3 agent/scripts/failures.py <tag>                         # 列出失败题没过的 SQL 检查
 ```
 
-题池 206 道（HR 90 · CSM 64 · ITSM 49 · Calendar 1，加 2 道跨系统题）。每题新建一套库、出题员工登录，跑完用 SQL 检查判分。
-指标：准确率、平均分派次数、并行分派占比、未 report 占比。网页 `/eval` 也能发起评测、逐题对比和回放。
-
-看一批里失败的检查项：
-
-```bash
-python3 agent/scripts/failures.py <tag>      # 每道失败题列出没过的 SQL 检查
-```
-
-最近一次（gpt-5.4-mini，同一批 40 道，`--sample 40`）：
-
-| 批次 | 改动 | pass@1 | 检查项通过 | 未 report | 费用 |
-|---|---|---|---|---|---|
-| base_s40 | — | 12.5% | 46.4% | 10.6% | $2.48 |
-| fix1_s40 | 委派保留条件和全部后续动作；业务 agent 以员工原话为准补做；没 report 时提醒一次 | 12.5% | 47.4% | 0% | $2.64 |
-
-逐题失败的检查项在 `data/reports/eval/`。剩下的失败多是实体认错（选错联系人、编造邮箱等）和漏做后续动作。
-
-## 上下文优化
-
-| 做法 | 效果 |
-|---|---|
-| 工具结果压紧：去外壳和空字段，超 8k 字符只留摘要字段 | 长列表一项不少，每项只留摘要字段 |
-| 早轮工具结果折叠成一行占位 | 长对话输入 token 不再一直涨 |
-| 只读工具并发，有写工具按顺序 | 查询快，写不乱序 |
-| 调度只看 `report`，不看原始数据 | 每次分派只多几百字符 |
-| 工具目录 + 按需加载工具和 skill，skill 作为工具结果返回 | 首步上下文中位数约 5.8k token（全量定义约 2 万），缓存命中约 84% |
+题池共 206 道题，包括 HR 90 道、CSM 64 道、ITSM 49 道、Calendar 1 道和 2 道自建的跨系统题。评测时每道题都会新建一套数据库并让出题员工登录，跑完后用题目的 SQL 检查判分，所有检查都通过才算这道题做对。网页 `/eval` 可以发起评测、逐题对比和回放执行过程。
 
 ## 代码
 
 ```
 agent/src/
-  agents/    调度和业务 agent、delegate / report、写操作确认
-  harness/   agent 循环、上下文处理
+  agents/    调度和业务 agent、delegate / report、复核、写操作确认
+  harness/   agent 循环、上下文压缩
   sandbox/   建库、MCP 工具、SQL 判分
   store/     Postgres / Redis
   obs/       OpenTelemetry trace
-agent/prompts/  调度、业务 agent、复核的提示词
+agent/prompts/  调度、业务 agent 和复核的提示词
 agent/skills/   各系统的业务 skill（SKILL.md）
 agent/scripts/  评测结果分析
 web/         Next.js：对话 / 和评测 /eval
@@ -121,4 +94,4 @@ web/         Next.js：对话 / 和评测 /eval
 
 ## 许可
 
-代码 Apache-2.0。EnterpriseOps-Gym 数据集 CC-BY-NC-4.0，仓库里不含数据，由 `make gym-data` 下载。
+代码使用 Apache-2.0 许可。EnterpriseOps-Gym 数据集使用 CC-BY-NC-4.0 许可，仓库里不包含数据，需要用 `make gym-data` 下载。
