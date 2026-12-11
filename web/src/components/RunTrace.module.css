@@ -35,18 +35,18 @@
 .round { margin-top: 8px; animation: enter .45s cubic-bezier(.2, .7, .2, 1) both; }
 .roundHead { display: flex; align-items: baseline; justify-content: space-between; font-size: 11.5px; color: var(--muted-2); padding: 0 2px 6px; font-family: var(--mono); }
 .calls { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-.call { background: #fff; border: 1px solid var(--border); border-radius: 11px; padding: 8px 10px; animation: enter .45s cubic-bezier(.2, .7, .2, 1) both; }
-.callBad { border-color: rgba(207, 32, 47, .25); }
+.call { padding: 4px 0; animation: enter .45s cubic-bezier(.2, .7, .2, 1) both; }
+.callBad .callHead b { color: var(--danger); }
 .callHead { width: 100%; border: 0; background: none; padding: 0; display: flex; align-items: center; gap: 8px; text-align: left; color: var(--ink); }
-.callHead b { font-size: 13px; font-weight: 600; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.callHead small { margin-left: auto; font-family: var(--mono); font-size: 11px; color: var(--muted-2); flex: none; }
+.callHead b { font-size: 13.5px; font-weight: 600; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.callHead small { margin-left: auto; font-family: var(--mono); font-size: 12px; color: var(--muted-2); flex: none; }
 .callIcon { width: 20px; height: 20px; border-radius: 6px; background: #efefed; color: var(--ink); display: grid; place-items: center; flex: none; }
 .okDot { width: 6px; height: 6px; border-radius: 50%; background: var(--success); box-shadow: 0 0 0 3px var(--success-soft); flex: none; }
 .fail { font-style: normal; font-size: 11px; font-weight: 600; color: var(--danger); background: var(--danger-soft); padding: 1px 7px; border-radius: 999px; flex: none; }
 
-.request { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin: 6px 0 0 28px; font-family: var(--mono); font-size: 11.5px; }
+.request { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 3px 0 0 28px; font-family: var(--mono); font-size: 12.5px; }
 .request code { color: var(--ink); font-weight: 600; margin-right: 2px; }
-.param { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 1px 7px; border-radius: 6px; background: var(--surface); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.param { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 0; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .param i { font-style: normal; color: var(--muted-2); }
 .paramQuiet { color: var(--muted-2); }
 
@@ -65,7 +65,7 @@
 
 .detail { margin: 8px 0 0 28px; border-top: 1px dashed var(--border-strong); padding-top: 8px; display: flex; flex-direction: column; gap: 3px; }
 .detail label { font-size: 11px; color: var(--muted-2); }
-.detail pre { margin: 0 0 4px; font-family: var(--mono); font-size: 11.5px; line-height: 1.5; color: var(--ink); white-space: pre-wrap; word-break: break-word; max-height: 240px; overflow: auto; }
+.detail pre { margin: 0 0 4px; font-family: var(--mono); font-size: 12.5px; line-height: 1.5; color: var(--ink); white-space: pre-wrap; word-break: break-word; max-height: 240px; overflow: auto; }
 
 .ring { width: 10px; height: 10px; border-radius: 50%; border: 2px solid rgba(34, 35, 38, .15); border-top-color: var(--ink); animation: spin .8s linear infinite; }
 .p_active .phaseDot { background: #efefed; }

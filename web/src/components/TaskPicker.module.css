@@ -1,0 +1,59 @@
+.headIcon { width: 44px; height: 44px; border-radius: 14px; background: var(--surface); display: grid; place-items: center; color: var(--ink); flex: none; }
+.toolbar { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+.search { flex: 1; min-width: 200px; display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border: 1px solid var(--border-strong); border-radius: 11px; background: #fff; color: var(--muted-2); }
+.search:focus-within { border-color: var(--ink); }
+.search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font-size: 13.5px; color: var(--ink); }
+.seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--surface); }
+.seg button { height: 28px; padding: 0 10px; border: 0; border-radius: 7px; background: transparent; font-size: 12.5px; color: var(--muted); }
+.seg button:hover { color: var(--ink); }
+.seg .segOn, .seg .segOn:hover { background: #fff; color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgba(34, 35, 38, .1); }
+.ghost { height: 32px; padding: 0 12px; border: 1px solid var(--border-strong); border-radius: var(--pill); background: #fff; font-size: 12.5px; color: var(--ink); display: inline-flex; align-items: center; gap: 6px; flex: none; }
+.ghost:hover { border-color: var(--ink); }
+.primary { height: 34px; padding: 0 14px; border: 0; border-radius: var(--pill); background: var(--ink); color: #fff; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
+.primary:disabled { background: var(--surface-2); color: var(--muted-2); }
+.err { font-size: 13px; color: var(--danger); }
+.empty { text-align: center; color: var(--muted-2); font-size: 13.5px; padding: 24px 0; }
+.grow { flex: 1; }
+
+.list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.list li { animation: fadeUp .25s ease-out both; }
+.card { width: 100%; text-align: left; display: flex; gap: 10px; align-items: flex-start; border: 1px solid var(--border); border-radius: 14px; background: #fff; padding: 12px 14px; transition: border-color .15s, box-shadow .15s; }
+.card:hover { border-color: var(--border-strong); box-shadow: var(--shadow-sm); }
+.cardOn { border-color: var(--ink); }
+.cardCurrent { background: var(--panel-soft); }
+.cardBody { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.who { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.who b { font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nowTag { font-style: normal; font-size: 11px; padding: 1px 6px; border-radius: 5px; background: var(--ink); color: #fff; }
+.card p { margin: 0; font-size: 13px; line-height: 1.6; color: var(--ink); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; }
+.meta { display: flex; flex-wrap: wrap; gap: 5px; font-size: 11px; color: var(--muted); }
+.meta > * { padding: 1px 6px; border-radius: 5px; background: var(--surface); }
+.meta code { font-size: 10.5px; color: var(--muted-2); }
+.meta .flag { background: var(--warning-soft); color: var(--warning); }
+.passTag, .failTag, .runTag { flex: none; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 6px; display: inline-flex; align-items: center; gap: 5px; }
+.passTag { background: var(--success-soft); color: var(--success); }
+.failTag { background: var(--danger-soft); color: var(--danger); }
+.runTag { background: var(--surface); color: var(--muted); }
+.ring { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--surface-2); border-top-color: var(--ink); animation: spin .7s linear infinite; }
+.dot { width: 6px; height: 6px; border-radius: 50%; background: var(--muted-2); }
+.check { width: 18px; height: 18px; flex: none; margin-top: 1px; border-radius: 6px; border: 1.5px solid var(--border-strong); background: #fff; display: grid; place-items: center; color: #fff; }
+.checkOn { background: var(--ink); border-color: var(--ink); }
+.more { display: block; margin: 12px auto 0; height: 34px; padding: 0 16px; border: 1px solid var(--border-strong); border-radius: var(--pill); background: #fff; font-size: 12.5px; }
+
+.bar { flex: 1; display: flex; align-items: center; gap: 8px; }
+.distract { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); }
+.distract select { height: 30px; border: 1px solid var(--border-strong); border-radius: 8px; background: #fff; font-family: var(--mono); font-size: 12px; padding: 0 6px; }
+.progress { flex: 1; height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; }
+.progress i { display: block; height: 100%; background: var(--ink); transition: width .3s; }
+.bar small { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+.evalTag { flex: none; display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--muted); font-family: var(--mono); padding: 1px 7px; border-radius: 6px; background: var(--surface); }
+.okDot, .noDot { width: 6px; height: 6px; border-radius: 50%; }
+.okDot { background: var(--success); }
+.noDot { background: var(--danger); }
+.meta .custom { background: var(--info-soft); color: var(--info); font-weight: 600; }
+
+/* 只看自定义的题 */
+.seg { display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--surface-2); }
+.seg button { border: 0; background: transparent; border-radius: 7px; padding: 0 10px; height: 30px; font-size: 13px; color: var(--muted); cursor: pointer; }
+.seg .segOn { background: #fff; color: var(--ink); box-shadow: var(--shadow-sm); }
+.who .custom { font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 5px; background: var(--info-soft); color: var(--info); }

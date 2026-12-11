@@ -38,8 +38,6 @@ function key(name: string): string {
   return v;
 }
 
-export const MODES = ["oracle", "plus_5_tools", "plus_10_tools", "plus_15_tools"] as const;
-
 export interface Config {
   port: number;
   host: string;
@@ -57,11 +55,14 @@ export interface Config {
   maxSteps: number;
   /** 单题墙钟上限（毫秒） */
   timeoutMs: number;
-  gymMode: string;
-  /** Redis 地址；空 = 用内存实现（重启就丢，只适合测试和临时本地跑） */
+  /** Postgres：会话、评测记录、评测批次、库登记。必须配 */
+  databaseUrl: string;
+  /** Redis 地址：会话锁、工具列表缓存；空 = 用内存实现（只能单实例） */
   redisUrl: string;
-  /** 会话环境闲置多久回收（毫秒） */
-  envTtlMs: number;
+  /** Langfuse（OTLP 追踪 + 判分）；三项都配了才开 */
+  langfuse: { host: string; publicKey: string; secretKey: string } | null;
+  /** 浏览器能打开的 Langfuse 地址（容器里的 LANGFUSE_HOST 浏览器打不开）；空 = 用 LANGFUSE_HOST */
+  langfuseUi: string;
 }
 
 function prices(raw: string): Config["modelPrices"] {
@@ -99,8 +100,11 @@ export function loadConfig(): Config {
     modelPrices: prices(str("MODEL_PRICES")),
     maxSteps: num("AGENT_MAX_STEPS", 50),
     timeoutMs: num("AGENT_TIMEOUT", 900) * 1000,
-    gymMode: str("GYM_MODE", "oracle"),
+    databaseUrl: str("DATABASE_URL"),
     redisUrl: str("REDIS_URL"),
-    envTtlMs: num("ENV_TTL", 7200) * 1000,
+    langfuse: str("LANGFUSE_HOST") && key("LANGFUSE_PUBLIC_KEY") && key("LANGFUSE_SECRET_KEY")
+      ? { host: str("LANGFUSE_HOST"), publicKey: key("LANGFUSE_PUBLIC_KEY"), secretKey: key("LANGFUSE_SECRET_KEY") }
+      : null,
+    langfuseUi: str("LANGFUSE_UI") || str("LANGFUSE_HOST"),
   };
 }

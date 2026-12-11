@@ -85,6 +85,15 @@ export class GymServer {
     return extractValue(await resp.json());
   }
 
+  /** 执行 SQL，原样返回所有行（看数据用，不套 verifier 的取值规则）。 */
+  async rows(query: string): Promise<Array<Record<string, unknown>>> {
+    const resp = await post(this.http, `${this.url}/api/sql-runner`, { query, database_id: this.databaseId },
+      { "x-database-id": this.databaseId, ...contextHeaders(this.context) }, 60_000);
+    const body = (await resp.json()) as Record<string, unknown>;
+    const data = body.data ?? body.rows;
+    return Array.isArray(data) ? data.filter((r): r is Record<string, unknown> => !!r && typeof r === "object" && !Array.isArray(r)) : [];
+  }
+
   // ---------------------------------------------------------------- MCP
   private async rpc(method: string, params: Record<string, unknown> = {}, notify = false): Promise<any> {
     const payload: Record<string, unknown> = { jsonrpc: "2.0", method, params };
@@ -134,10 +143,10 @@ export function parseRpc(text: string): { result?: any; error?: unknown } {
  * 与官方 benchmark/verifier.py::_extract_value_from_sql_result 一致的取值规则（输入是 sql-runner 返回的 JSON）：
  *   data: [{col: v}] → v；data: [row] → row；其余 → data 原样（含空列表）
  *   rows: 同上，另外 rows: [[v]] → v
- *   content: [{text}] → 第一个 text；result → result；都没有 → 整个对象
+ *   content: 第一个 type=text 的 text，没有就返回 content；result → result；都没有 → 整个对象
  */
 export function extractValue(api: unknown): unknown {
-  if (!api) return null;
+  if (api === null || api === undefined) return null;
   if (typeof api !== "object" || Array.isArray(api)) return api;
   const obj = api as Record<string, any>;
   const single = (rows: unknown) => Array.isArray(rows) && rows.length === 1;
@@ -154,7 +163,9 @@ export function extractValue(api: unknown): unknown {
   }
   if ("content" in obj) {
     const c = obj.content;
-    return Array.isArray(c) && c.length && isDict(c[0]) ? c[0].text ?? null : null;
+    // 官方：取第一个 type == "text" 的条目的 text（没有 text 字段时返回整个对象）；一个都没有就返回 content 本身
+    const item = Array.isArray(c) ? c.find((x) => isDict(x) && x.type === "text") : undefined;
+    return item ? ("text" in item ? item.text : obj) : c;
   }
   return "result" in obj ? obj.result : obj;
 }

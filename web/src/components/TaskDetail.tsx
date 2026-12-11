@@ -10,37 +10,30 @@ import s from "./TaskDetail.module.css";
 
 /* 题目详情：EnterpriseOps-Gym 一道题的全部原始字段。
  *   题目      user_prompt、质检标记
- *   工具      当前 mode 下给模型的 selected_tools（restricted_tools 划掉）
+ *   工具      给模型的 selected_tools（restricted_tools 划掉）
  *   环境      gym_servers_config：服务、种子库（表和行数）、context 请求头、user_info
  *   system prompt
  *   verifiers 每条 SQL、比较方式、期望值 */
 
 type Tab = "prompt" | "tools" | "env" | "system" | "verifiers";
-export const MODE_LABEL: Record<string, string> = { oracle: "oracle", plus_5_tools: "+5", plus_10_tools: "+10", plus_15_tools: "+15" };
-export const MODE_TIP: Record<string, string> = {
-  oracle: "只给完成这道题需要的工具",
-  plus_5_tools: "需要的工具 + 5 个无关的干扰工具",
-  plus_10_tools: "需要的工具 + 10 个无关的干扰工具",
-  plus_15_tools: "需要的工具 + 15 个无关的干扰工具",
-};
+/** 评测时可选混入的干扰工具数（基准自带的 4 个版本；oracle = 不混入） */
 const fmt = (v: unknown) => (typeof v === "string" ? v : JSON.stringify(v));
 
-export default function TaskDetail({ taskId, mode, servers, onClose, onMode, onStart, starting }: {
+export default function TaskDetail({ taskId, servers, onClose, onStart, starting, startLabel = "做这道题" }: {
   taskId: string;
-  mode: string;
   servers: GymServer[];
   onClose: () => void;
-  onMode?: (mode: string) => void;            // 不传：mode 固定（对话里查看）
-  onStart?: (taskId: string, mode: string) => void;
+  onStart?: (taskId: string) => void;         // 不传：只看
   starting?: boolean;
+  startLabel?: string;
 }) {
   const [d, setD] = useState<Detail | null>(null);
   const [err, setErr] = useState("");
   const [tab, setTab] = useState<Tab>("prompt");
   useEffect(() => {
     setErr("");
-    getTask(taskId, mode).then(setD).catch(e => setErr(String(e instanceof Error ? e.message : e)));
-  }, [taskId, mode]);
+    getTask(taskId).then(setD).catch(e => setErr(String(e instanceof Error ? e.message : e)));
+  }, [taskId]);
 
   const up = (name: string) => servers.find(x => x.server === name)?.up;
   const rows = (d?.servers ?? []).reduce((a, x) => a + x.table_rows.reduce((b, t) => b + t.rows, 0), 0);
@@ -49,27 +42,16 @@ export default function TaskDetail({ taskId, mode, servers, onClose, onMode, onS
     ["env", "gym_servers_config"], ["system", "system_prompt"], ["verifiers", `verifiers · ${d?.verifiers.length ?? ""}`]];
 
   return (
-    <Drawer wide onClose={onClose}
+    <Drawer panel onClose={onClose}
       head={<Avatar seed={userSeed(user)} size={48} />}
       title={d ? userLabel(user) || "未知用户" : "…"}
       sub={d ? <span className={s.title}>{d.domain} · <code>{taskId}</code></span> : undefined}
-      foot={d && (onMode || onStart) ? (
+      foot={d && onStart ? (
         <>
-          {onMode ? (
-            <div className={s.modes} role="radiogroup" aria-label="mode">
-              {Object.entries(d.modes).map(([m, n]) => (
-                <button key={m} className={m === mode ? s.modeOn : ""} onClick={() => onMode(m)} title={MODE_TIP[m]} role="radio" aria-checked={m === mode}>
-                  {MODE_LABEL[m] ?? m}<small>{n}</small>
-                </button>
-              ))}
-            </div>
-          ) : <span className={s.footHint}>mode {mode}</span>}
-          <span className={s.footHint} />
-          {onStart && (
-            <button className={s.primary} onClick={() => onStart(taskId, mode)} disabled={!!starting}>
-              {starting ? <><i className={s.spin} />建库中…</> : <>开始对话<Icon name="arrow" size={14} /></>}
-            </button>
-          )}
+          <span className={s.footHint}>按题目的种子库重建环境，清空当前上下文</span>
+          <button className={s.primary} onClick={() => onStart(taskId)} disabled={!!starting}>
+            {starting ? <><i className={s.spin} />建库中…</> : <>{startLabel}<Icon name="arrow" size={14} /></>}
+          </button>
         </>
       ) : undefined}>
       {err && <p className={s.err}>{err}</p>}
@@ -86,7 +68,6 @@ export default function TaskDetail({ taskId, mode, servers, onClose, onMode, onS
             {tab === "prompt" && (
               <section className={s.card}>
                 <p className={s.prompt}>{d.user_prompt}</p>
-                {d.flags.length > 0 && <div className={s.flags}>{d.flags.map(f => <span key={f}>{f}</span>)}</div>}
               </section>
             )}
 

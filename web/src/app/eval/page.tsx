@@ -1,5 +1,6 @@
-import Workbench from "@/components/Workbench";
+import { Suspense } from "react";
+import Eval from "@/components/Eval";
 
 export default function EvalPage() {
-  return <Workbench />;
+  return <Suspense><Eval /></Suspense>;
 }

@@ -25,6 +25,8 @@ export function useModelChoice() {
   return { models, model, choose };
 }
 
+const check = <svg className={styles.check} width="14" height="14" viewBox="0 0 14 14" aria-hidden><path d="m3 7.2 2.6 2.6L11 4.4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>;
+
 export default function ModelPicker({ models, value, onChange, disabled, up = false }: {
   models: ModelOption[]; value: string; onChange: (id: string) => void; disabled?: boolean;
   up?: boolean;   // 放在输入框里时向上弹出
@@ -58,9 +60,7 @@ export default function ModelPicker({ models, value, onChange, disabled, up = fa
               className={m.id === current.id ? styles.on : ""} onClick={() => { onChange(m.id); setOpen(false); }}>
               <span className={styles.name}>{m.label}{m.default && <em>默认</em>}</span>
               <small>{m.vendor || m.provider}</small>
-              {m.id === current.id && (
-                <svg className={styles.check} width="14" height="14" viewBox="0 0 14 14" aria-hidden><path d="m3 7.2 2.6 2.6L11 4.4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
-              )}
+              {m.id === current.id && check}
             </button>
           ))}
         </div>

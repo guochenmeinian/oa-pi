@@ -52,7 +52,7 @@
 .iconBtn { width: 36px; height: 36px; border: 0; border-radius: 50%; background: transparent; color: var(--muted); display: grid; place-items: center; font-size: 22px; line-height: 1; flex: none; }
 .iconBtn:hover { background: var(--surface); color: var(--ink); }
 
-.thread { flex: 1; overflow-y: auto; padding: 32px max(24px, calc((100% - 760px) / 2)) 24px; display: flex; flex-direction: column; gap: 26px; }
+.thread { flex: 1; overflow-y: auto; padding: 32px max(20px, calc((100% - 880px) / 2)) 24px; display: flex; flex-direction: column; gap: 26px; }
 .threadEmpty > .hero { margin-block: auto; }  /* 居中但内容超高时不被裁掉顶部 */
 
 /* hero */
@@ -65,8 +65,6 @@
 .idMain small { display: block; font-size: 13px; color: var(--muted); }
 .idCaps { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 12px; border-top: 1px dashed var(--border); }
 .idCaps span { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; padding: 4px 10px; border-radius: var(--pill); }
-.capYes { background: var(--success-soft); color: var(--success); }
-.capNo { background: var(--surface); color: var(--muted-2); text-decoration: line-through; }
 .tabs { display: flex; gap: 4px; margin-bottom: 12px; }
 .tabs button { border: 0; background: transparent; height: 34px; padding: 0 14px; border-radius: var(--pill); font-size: 14px; font-weight: 600; color: var(--muted); transition: background .15s, color .15s; }
 .tabs button:hover { color: var(--ink); background: var(--surface); }
@@ -102,7 +100,7 @@
 .actions button:hover:not(:disabled) { border-color: var(--ink); color: var(--ink); }
 
 /* composer */
-.composer { position: relative; flex: none; padding: 10px max(24px, calc((100% - 760px) / 2)) 16px; }
+.composer { position: relative; flex: none; padding: 10px max(20px, calc((100% - 880px) / 2)) 16px; }
 .inputBox { display: flex; align-items: flex-end; gap: 8px; border: 1px solid var(--border-strong); border-radius: 14px; padding: 7px 8px 7px 16px; background: #fff; box-shadow: 0 2px 8px rgba(34, 35, 38, .04); transition: border-color .15s, box-shadow .15s; }
 .inputBox:focus-within { border-color: var(--ink); box-shadow: 0 6px 24px rgba(34, 35, 38, .08); }
 .field { position: relative; flex: 1; min-width: 0; display: flex; }
@@ -131,13 +129,11 @@
 .brandMark { width: 34px; height: 34px; border-radius: 50%; background: #fff; display: grid; place-items: center; flex: none; box-shadow: 0 1px 4px rgba(34, 35, 38, .12), 0 0 0 1px var(--border); }
 .okText { color: var(--success) !important; }
 .warnText { color: var(--warning) !important; }
-.liveDot, .deadDot, .badDot { width: 7px; height: 7px; border-radius: 50%; flex: none; display: inline-block; background: var(--success); box-shadow: 0 0 0 3px var(--success-soft); }
-.deadDot { background: var(--muted-2); box-shadow: 0 0 0 3px var(--surface); }
+.liveDot, .badDot { width: 7px; height: 7px; border-radius: 50%; flex: none; display: inline-block; background: var(--success); box-shadow: 0 0 0 3px var(--success-soft); }
 .badDot { background: var(--danger); box-shadow: 0 0 0 3px var(--danger-soft); }
 .historyItem > span { margin-left: 4px; }
 .grow { flex: 1; }
 .tag { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 10px; border-radius: var(--pill); background: var(--surface); color: var(--muted); font-size: 12px; font-weight: 600; flex: none; }
-.tagWarn { background: var(--warning-soft); color: var(--warning); }
 .toast { position: absolute; top: 66px; left: 50%; transform: translateX(-50%); z-index: 15; display: flex; align-items: center; gap: 8px; max-width: min(680px, 90%); padding: 9px 14px; border-radius: 12px; background: var(--danger-soft); color: var(--danger); font-size: 13px; box-shadow: var(--shadow-md); cursor: pointer; animation: fadeUp .2s ease-out; }
 .main { position: relative; }
 .idMain > div { flex: 1; min-width: 0; }
@@ -215,3 +211,147 @@
 .taskWho small { font-size: 11.5px; color: var(--muted-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .taskCard { gap: 10px; }
 .idMain b em { font-style: normal; font-weight: 400; font-size: 13px; color: var(--muted); margin-left: 4px; }
+
+/* ---------- 环境会话 ---------- */
+.envNav { display: flex; flex-direction: column; margin: 4px 0 6px; }
+.envNav .historyTitle { padding-bottom: 6px; }
+.envNav button, .envNav a { height: 36px; border: 0; background: transparent; border-radius: 10px; padding: 0 12px; display: flex; align-items: center; gap: 12px; font-size: 14px; font-weight: 500; color: var(--ink); white-space: nowrap; text-decoration: none !important; transition: background .12s; }
+.envNav button:hover:not(:disabled), .envNav a:hover { background: rgba(34, 35, 38, .045); }
+.envNav button:disabled { cursor: default; }
+.envNav svg { color: var(--muted); flex: none; }
+.envNav small { margin-left: auto; font-family: var(--mono); font-size: 11px; color: var(--muted-2); }
+.envNav .spin { margin-left: auto; }
+.evalLink { margin-top: 4px; border-top: 1px solid var(--border); border-radius: 0 !important; padding-top: 4px !important; height: 40px !important; color: var(--muted) !important; }
+.taskDot { width: 6px; height: 6px; border-radius: 50%; background: var(--ink); flex: none; }
+
+.envTag { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px; border-radius: var(--pill); background: var(--ink); color: #fff; font-size: 12.5px; font-weight: 600; flex: none; }
+.taskTag { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px; border: 1px solid var(--border-strong); border-radius: var(--pill); background: #fff; font-size: 12.5px; color: var(--ink); flex: none; }
+.taskTag code { font-size: 11px; color: var(--muted); }
+.taskTag:hover { border-color: var(--ink); }
+.iconOn { background: var(--surface); color: var(--ink); }
+
+.who { position: relative; min-width: 0; }
+.whoBtn { height: 32px; max-width: 260px; display: flex; align-items: center; gap: 7px; padding: 0 10px 0 5px; border: 1px solid var(--border); border-radius: var(--pill); background: #fff; font-size: 13px; color: var(--ink); transition: border-color .15s; }
+.whoBtn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.whoBtn:hover:not([data-fixed]):not(:disabled) { border-color: var(--border-strong); }
+.whoBtn[data-fixed] { cursor: default; }
+.whoPop { position: absolute; top: calc(100% + 6px); left: 0; z-index: 20; width: 320px; max-height: 380px; overflow-y: auto; background: #fff; border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow-lg); padding: 6px; animation: fadeUp .15s ease-out; }
+.whoPop button { width: 100%; display: flex; align-items: center; gap: 10px; padding: 7px 8px; border: 0; background: transparent; border-radius: 9px; text-align: left; }
+.whoPop button:hover { background: var(--surface); }
+.whoPop .whoOn { background: var(--surface); }
+.whoPop span { flex: 1; min-width: 0; }
+.whoPop b { display: block; font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.whoPop span small { display: block; font-size: 11.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.whoCount { font-family: var(--mono); font-size: 11px; color: var(--muted-2); flex: none; }
+
+.envGrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.envCard { text-align: left; min-width: 0; display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid var(--border); border-radius: 18px; background: #fff; transition: border-color .15s, box-shadow .2s, transform .2s; animation: fadeUp .3s ease-out both; }
+.envCard:hover:not(:disabled) { border-color: var(--border-strong); box-shadow: var(--shadow-md); transform: translateY(-2px); }
+.envHead { display: flex; align-items: center; gap: 10px; }
+.envHead b { font-size: 15px; }
+.envHead small { margin-left: auto; font-family: var(--mono); font-size: 11px; color: var(--muted-2); }
+.envHead .spin { margin-left: auto; }
+.envIcon { width: 34px; height: 34px; border-radius: 10px; background: var(--surface); display: grid; place-items: center; color: var(--ink); flex: none; }
+.envServers { font-family: var(--mono); font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.envPeople { display: flex; align-items: center; gap: 8px; }
+.envPeople small { font-size: 12px; color: var(--muted); }
+.stack { display: flex; }
+.stack > svg { margin-left: -6px; box-shadow: 0 0 0 2px #fff; }
+.stack > svg:first-child { margin-left: 0; }
+
+.startRow { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: -14px; }
+.startBtn { display: flex; align-items: center; gap: 12px; text-align: left; padding: 14px 16px; border: 1px solid var(--border); border-radius: 16px; background: #fff; color: var(--muted); transition: border-color .15s, box-shadow .15s; }
+.startBtn:hover { border-color: var(--border-strong); box-shadow: var(--shadow-sm); color: var(--ink); }
+.startBtn b { display: block; font-size: 14px; color: var(--ink); }
+
+.event code { font-size: 11px; color: var(--muted); }
+.eventTask { color: var(--ink); font-weight: 600; }
+
+.effects { display: flex; flex-wrap: wrap; gap: 6px; }
+.effect { height: 28px; display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; border: 1px solid var(--border); border-radius: var(--pill); background: #fff; font-size: 12px; color: var(--muted); transition: border-color .15s; }
+.effect:hover { border-color: var(--border-strong); color: var(--ink); }
+.effect code { font-size: 11.5px; color: var(--ink); }
+.effect em { font-style: normal; font-family: var(--mono); font-size: 11px; font-weight: 600; padding: 0 4px; border-radius: 4px; }
+.effect .add { background: var(--success-soft); color: var(--success); }
+.effect .mod { background: var(--warning-soft); color: var(--warning); }
+.effect .del { background: var(--danger-soft); color: var(--danger); }
+.effectOk { background: var(--success-soft); border-color: transparent; color: var(--success); font-weight: 600; }
+.effectBad { background: var(--danger-soft); border-color: transparent; color: var(--danger); font-weight: 600; }
+
+@media (max-width: 1100px) { .envGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 700px) { .envGrid, .startRow { grid-template-columns: minmax(0, 1fr); } }
+
+/* 顶栏压在对话流之上：backdrop-filter 自成层叠上下文，对话里带动画的元素也各自成层，不抬高的话弹出菜单会被盖住 */
+.header { position: relative; z-index: 12; }
+.sid { height: 24px; display: inline-flex; align-items: center; gap: 5px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; font-family: var(--mono); font-size: 11.5px; color: var(--muted-2); flex: none; }
+.sid:hover { background: var(--surface); color: var(--ink); }
+
+/* 右侧面板拉宽时，对话区最少留 440px；顶栏放不下时先收起文字 */
+.main { min-width: 440px; container-type: inline-size; }
+.header > * { flex-shrink: 0; }
+
+.logBtn { white-space: nowrap; flex: none; }
+@container (max-width: 500px) {
+  .sid { display: none; }
+}
+@container (max-width: 460px) {
+  .taskTag code { display: none; }
+}
+@container (max-width: 560px) {
+  .logBtn > span, .whoBtn > span { display: none; }
+}
+/* 没全部满足不是错误，用中性色 */
+.effectBad { background: var(--surface); border-color: transparent; color: var(--muted); font-weight: 600; }
+
+/* ---------- 侧栏开关：固定在左上角，开合不挪位置 ---------- */
+.app { position: relative; }
+.sideToggle { position: absolute; left: 14px; top: 10px; z-index: 30; }
+.sidebar { padding-top: 6px; transition: width var(--dur-slow) var(--ease-out), padding var(--dur-slow) var(--ease-out); }
+.sidebar > * { min-width: 244px; }
+.me { margin: 0 0 12px; padding-left: 40px; }
+.header { transition: padding-left var(--dur-slow) var(--ease-out); }
+.appCollapsed .header { padding-left: 62px; }
+
+/* ---------- 动效（参考 blueberrycongee.github.io：一条缓出曲线、标题 rise、内容 settle 依次落定） ---------- */
+.hero { animation: none; }
+.hero h1 { animation: rise 900ms var(--ease-out) both; }
+.heroKicker { animation: settle var(--dur-slow) var(--ease-out) both; }
+.identity { animation: settle 520ms var(--ease-out) 60ms both; }
+.startRow { animation: settle 520ms var(--ease-out) 140ms both; }
+.envCard { animation: settle 560ms var(--ease-out) both; transition: border-color var(--dur) var(--ease), box-shadow var(--dur-slow) var(--ease-out), transform var(--dur-slow) var(--ease-out); }
+.envCard:hover:not(:disabled) { transform: translateY(-3px); }
+.envGo { color: var(--muted-2); opacity: 0; transform: translateX(-6px); transition: opacity var(--dur) var(--ease), transform var(--dur-slow) var(--ease-out); flex: none; }
+.envHead small { margin-left: auto; }
+.envCard:hover .envGo { opacity: 1; transform: none; color: var(--ink); }
+.startBtn { transition: border-color var(--dur) var(--ease), box-shadow var(--dur-slow) var(--ease-out), transform var(--dur-slow) var(--ease-out); }
+.startBtn:hover { transform: translateY(-2px); }
+.startBtn > svg { transition: transform var(--dur-slow) var(--ease-out); }
+.startBtn:hover > svg { transform: scale(1.12); }
+
+.userRow { animation: settle var(--dur-slow) var(--ease-out) both; }
+.answer { animation: settle 520ms var(--ease-out) both; }
+.event { animation: settle var(--dur-slow) var(--ease-out) both; }
+.effect { animation: settle var(--dur-slow) var(--ease-out) both; transition: border-color var(--dur) var(--ease), transform var(--dur-slow) var(--ease-out); }
+.effect:nth-child(2) { animation-delay: 50ms; } .effect:nth-child(3) { animation-delay: 100ms; } .effect:nth-child(n+4) { animation-delay: 150ms; }
+.effect:hover { transform: translateY(-1px); }
+
+/* 侧栏：左侧指示条从中间长出；当前环境保持指示 */
+.envNav button, .historyItem { position: relative; transition: background var(--dur) var(--ease), color var(--dur) var(--ease); }
+.envNav button::before, .historyItem::before { content: ""; position: absolute; left: 3px; top: 50%; width: 2.5px; height: 16px; border-radius: 2px; background: var(--ink);
+  transform: translateY(-50%) scaleY(0); transition: transform var(--dur-slow) var(--ease-out); }
+.envNav button:hover:not(:disabled)::before, .envOn::before, .historyActive::before { transform: translateY(-50%) scaleY(1); }
+.envOn { background: #fff !important; box-shadow: 0 1px 2px rgba(34, 35, 38, .08), 0 0 0 1px var(--border); font-weight: 600 !important; }
+.envNav button svg, .historyIcon { transition: transform var(--dur-slow) var(--ease-out); }
+.envNav button:hover svg { transform: translateX(2px); }
+
+/* 顶栏里的标签换内容时淡入 */
+.envTag, .taskTag, .who, .sid { animation: settle var(--dur-slow) var(--ease-out) both; }
+button.tag { border: 0; cursor: pointer; }
+button.tag:hover { filter: brightness(.97); }
+.iconBtn { transition: background var(--dur) var(--ease), color var(--dur) var(--ease), transform var(--dur-slow) var(--ease-out); }
+.iconBtn:active:not(:disabled) { transform: scale(.92); }
+.sendBtn { transition: background var(--dur) var(--ease), transform var(--dur-slow) var(--ease-out); }
+.sendBtn:hover:not(:disabled) { transform: translateY(-1px); }
+.whoPop { animation: settle var(--dur-slow) var(--ease-out) both; transform-origin: top left; }
+.whoPop button { animation: settle var(--dur-slow) var(--ease-out) both; }
+.whoPop button:nth-child(2) { animation-delay: 30ms; } .whoPop button:nth-child(3) { animation-delay: 60ms; } .whoPop button:nth-child(n+4) { animation-delay: 90ms; }

@@ -1,0 +1,17 @@
+account [52]: account_id, name, account_type, email_domain, active, sys_created_on, sys_updated_on
+case_knowledge [527]: case_kb_id, case_id->customer_case.case_id, knowledge_id->knowledge.knowledge_id, used_as
+case_sla [2464]: case_sla_id, case_id->customer_case.case_id, sla_def_id->sla_definition.sla_def_id, stage, start_time, breach_time, has_breached, completed_time
+contact [124]: contact_id, account_id->account.account_id, portal_user_id->user.user_id, active, is_primary, sys_created_on, sys_updated_on
+contract [153]: contract_id, account_id->account.account_id, contract_type, status, contract_price, start_date, end_date, sys_created_on, sys_updated_on
+customer_case [1232]: case_id, number, account_id->account.account_id, contact_id->contact.contact_id, product_id->product.product_id, installed_product_id->installed_product.installed_product_id, channel, priority, state, short_description, assignment_group_id->user_group.group_id, assigned_to->user.user_id, escalation, escalation_reason, reopen_count, sys_created_on, sys_updated_on, closed_on
+entitlement [431]: entitlement_id, account_id->account.account_id, product_id->product.product_id, contract_id->contract.contract_id, support_level, coverage_hours, max_cases_per_month, active, sys_created_on, sys_updated_on
+installed_product [300]: installed_product_id, account_id->account.account_id, product_id->product.product_id, location_id->location.location_id, serial_number, status, warranty_end, sys_created_on, sys_updated_on
+interaction [1232]: interaction_id, channel, account_id->account.account_id, contact_id->contact.contact_id, case_id->customer_case.case_id, interacted_user->user.user_id, status, started_at, ended_at, sys_created_on
+knowledge [369]: knowledge_id, kb_number, title, body, state, visibility, product_id->product.product_id, owner_id->user.user_id, sys_created_on, sys_updated_on
+location [906]: location_id, name, plot_no, street, city, country, active, sys_created_on, sys_updated_on
+notification [733]: notification_id, case_id->customer_case.case_id, knowledge_id->knowledge.knowledge_id, email, type, status, sys_created_on
+product [240]: product_id, name, category, product_price, lifecycle_state, sys_created_on, sys_updated_on
+sla_definition [12]: sla_def_id, name, metric, target_mins, pause_on_pending, applies_to_priority, active, sys_created_on, sys_updated_on
+user [802]: user_id, first_name, last_name, email, phone, role, location_id->location.location_id, active, sys_created_on, sys_updated_on
+user_group [80]: group_id, name, type, active, sys_created_on, sys_updated_on
+user_group_member [959]: member_id, group_id->user_group.group_id, user_id->user.user_id, sys_created_on

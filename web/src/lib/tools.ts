@@ -12,11 +12,17 @@ const VERBS: [RegExp, string, IconName][] = [
   [/^(approve|reject|resolve|complete|submit|escalate)_/, "处理", "check"],
 ];
 
-export function toolMeta(name: string): { verb: string; icon: IconName; label: string } {
+/** 全公司环境里工具名带系统前缀（itsm__create_incident） */
+const SYSTEMS: Record<string, string> = { hr: "HR", itsm: "ITSM", csm: "CSM", calendar: "Calendar" };
+
+export function toolMeta(full: string): { verb: string; icon: IconName; label: string } {
+  const m = full.match(/^([a-z]+)__(.+)$/);
+  const name = m ? m[2] : full;
+  const sys = m ? `${SYSTEMS[m[1]] ?? m[1]} · ` : "";
   for (const [re, verb, icon] of VERBS) {
-    if (re.test(name)) return { verb, icon, label: name.replace(re, "").replace(/_/g, " ") };
+    if (re.test(name)) return { verb, icon, label: sys + name.replace(re, "").replace(/_/g, " ") };
   }
-  return { verb: "", icon: "tool", label: name.replace(/_/g, " ") };
+  return { verb: "", icon: "tool", label: sys + name.replace(/_/g, " ") };
 }
 
 /** 参数 → 行内 key=value 片段，跳过空值，值过长截断。 */

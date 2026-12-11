@@ -1,10 +1,14 @@
 /**
  * 测试替身：一个内存里的假 gym 服务（当作 fetch 注入）和一个按剧本跑的假 Agent。
  */
+import { createAssistantMessageEventStream } from "@earendil-works/pi-ai";
 import type { Config } from "../src/config.js";
 import type { TurnRequest, TurnResult, TurnRunner } from "../src/harness/loop.js";
-import type { ModelOption, Usage } from "../src/models.js";
-import type { Task } from "../src/sandbox/tasks.js";
+import type { ModelOption, ModelRegistry, Usage } from "../src/models.js";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { TaskBank, type Task } from "../src/sandbox/tasks.js";
 
 /**
  * 模拟一个领域服务：建库、MCP（initialize / tools/list / tools/call）、SQL runner、删库。
@@ -83,8 +87,45 @@ export function makeTask(over: Partial<Task> = {}, expected: unknown = 1): Task 
       context: { itsm_token: "tok_1" } }],
     verifiers: [{ name: "ticket created", verifier_type: "database_state", gym_name: "gym-itsm-mcp",
       validation_config: { query: "SELECT COUNT(*) AS count FROM tickets", expected_value: expected, comparison_type: "equals" } }],
-    flags: [], ...over,
+    ...over,
   };
+}
+
+export const T1 = "eyJ.karen.hr", T2 = "eyJ.tom.hr";
+
+/**
+ * 一家公司：四个系统各一个默认库，两名员工；Karen 出两道 HR 题、一道 ITSM 题，外部人员出一道 Calendar 题。
+ * hr1 可以换掉 selected_tools / verifiers（API 测试要一道能做、能判分的题）。
+ */
+export function hqBank(hr1: { selected_tools?: string[]; verifiers?: unknown[] } = {}): TaskBank {
+  const dir = mkdtempSync(join(tmpdir(), "oa-hq-"));
+  const seed = (d: string, sql: string) => {
+    mkdirSync(join(dir, "gym", "dbs", d), { recursive: true });
+    writeFileSync(join(dir, "gym", "dbs", d, "s.sql"), sql);
+  };
+  seed("hr", "INSERT INTO user (user_id, first_name, last_name, email, role, active, static_token) VALUES\n"
+    + `-- 1. Karen\n(39, 'Karen', 'Watkins', 'karen@sn.com', 'admin', TRUE, '${T1}'),\n`
+    + `(1, 'Tom', 'Green', 'tom@sn.com', 'agent', FALSE, '${T2}');\n`);
+  seed("itsm", "INSERT INTO users (user_id, email, role, active, static_token) VALUES\n"
+    + `('USER_039', 'karen@sn.com', 'admin', TRUE, '${T1}'),\n('USER_001', 'tom@sn.com', 'agent', FALSE, '${T2}');\n`);
+  seed("csm", "INSERT INTO user (user_id, email, role, active) VALUES (39, 'karen@sn.com', 'admin', 1);\n"
+    + "INSERT INTO user (user_id, email, role, active) VALUES (1, 'tom@sn.com', 'agent', 0);\n");
+  seed("calendar", "INSERT INTO users (user_id, email, name, static_token, is_active) VALUES\n"
+    + "('karen', 'karen@sn.com', 'Karen Watkins', 'tok_karen', 1),\n('ext', 'ext@acme.com', 'Ext', 'ya29.ext', 1);\n");
+  const SERVER = { hr: "sn-hr-internal", itsm: "gym-itsm-mcp", csm: "sn-csm-server", calendar: "gym-calendar" } as const;
+  const row = (id: string, d: keyof typeof SERVER, context: Record<string, string>) => JSON.stringify({
+    task_id: id, domain: d, system_prompt: `${d} policy`, user_prompt: `do ${id}`,
+    selected_tools: JSON.stringify(id === "hr1" ? hr1.selected_tools ?? ["a"] : ["a"]),
+    restricted_tools: "[]", verifiers: JSON.stringify(id === "hr1" ? hr1.verifiers ?? [] : []),
+    gym_servers_config: JSON.stringify([{ mcp_server_name: SERVER[d], mcp_server_url: "http://x", seed_database_file: `${d}/s.sql`, context }]),
+  });
+  mkdirSync(join(dir, "gym", "tasks"), { recursive: true });
+  writeFileSync(join(dir, "gym", "tasks", "all.jsonl"), [
+    row("hr1", "hr", { "x-hr-user-token": T1 }), row("hr2", "hr", { "x-hr-user-token": T1 }),
+    row("it1", "itsm", { "x-itsm-user-token": T1 }), row("csm1", "csm", { "x-user-email": "tom@sn.com" }),
+    row("cal1", "calendar", { "x-access-token": "ya29.ext" }),
+  ].join("\n"));
+  return new TaskBank(dir);
 }
 
 export const MODEL: ModelOption = { id: "fake-model", provider: "main", baseUrl: "http://fake-llm", apiKey: "sk-test", price: [1, 0.1, 2] };
@@ -92,10 +133,10 @@ export const USAGE: Usage = { prompt: 1000, cache_read: 400, output: 50 };
 
 export function makeConfig(over: Partial<Config> = {}): Config {
   return { port: 0, host: "127.0.0.1", corsOrigins: [], dataDir: "/nonexistent", main: null, relay: null, defaultChatModel: "",
-    modelPrices: {}, maxSteps: 50, timeoutMs: 5000, gymMode: "oracle", redisUrl: "", envTtlMs: 60_000, ...over };
+    modelPrices: {}, maxSteps: 50, timeoutMs: 5000, databaseUrl: "", redisUrl: "", langfuse: null, langfuseUi: "", ...over };
 }
 
-/** 可以快进的时钟：测试里让租约“过期” */
+/** 可以快进的时钟：测试里让登记“过期” */
 export class Clock {
   t = 1_000_000;
   now = () => this.t;
@@ -109,12 +150,12 @@ type Step = ["tool", string, Record<string, unknown>] | ["answer", string] | ["f
  * messages 用简化格式 {role, text}，只为验证多轮时 history 原样传回。
  */
 export class FakeAgent {
-  seen: Array<{ systemPrompt: string; prompt: string; tools: string[]; history: unknown[]; model: string }> = [];
+  seen: Array<{ systemPrompt: string; prompt: string; tools: string[]; history: unknown[]; model: string; mode?: string }> = [];
   constructor(public script: Step[][]) {}
 
   runner: TurnRunner = async (req: TurnRequest): Promise<TurnResult> => {
     const history = req.history ?? [];
-    this.seen.push({ systemPrompt: req.systemPrompt, prompt: req.prompt, tools: req.tools.map((t) => t.name),
+    this.seen.push({ mode: req.mode, systemPrompt: req.systemPrompt, prompt: req.prompt, tools: req.tools.map((t) => t.name),
       history: [...history], model: req.model.id });
     const fresh: Array<{ role: string; text: string }> = [{ role: "user", text: req.prompt }];
     let answer = "";
@@ -133,4 +174,61 @@ export class FakeAgent {
     req.onEvent?.({ type: "step_end", step: 1, toolCalls: [], usage: USAGE });
     return { answer, error: "", steps: 1, usage: [USAGE], transcript: fresh, messages: [...history, ...fresh] };
   };
+}
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+// ------------------------------------------------------------------ 假模型（驱动真实的 pi Agent）
+export type Call = { name: string; arguments: Record<string, unknown> };
+const usage = { input: 10, output: 2, cacheRead: 0, cacheWrite: 0, totalTokens: 12,
+  cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } };
+
+function reply(model: any, text: string, calls: Call[] = []) {
+  const content = [...(text ? [{ type: "text", text }] : []),
+    ...calls.map((c, i) => ({ type: "toolCall", id: `call_${Math.random().toString(36).slice(2)}_${i}`, ...c }))];
+  return { role: "assistant", content, api: model.api, provider: model.provider, model: model.id, usage,
+    stopReason: calls.length ? "toolUse" : "stop", timestamp: Date.now() };
+}
+
+/** 每次被调用按剧本给一条回复；"fail" 表示这次调用在出内容之前就报错 */
+export function fakeRegistry(script: Array<Call[] | string | "fail">, seen: any[] = []): ModelRegistry {
+  const model = { id: "fake", name: "fake", api: "openai-completions", provider: "main", baseUrl: "http://x",
+    reasoning: false, input: ["text"], cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+    contextWindow: 128000, maxTokens: 4096 };
+  const streamFn = (m: any, context: any, options: any) => {
+    seen.push({ tools: context.tools, options, messages: context.messages, systemPrompt: context.systemPrompt });
+    const s = createAssistantMessageEventStream();
+    const step = script.shift() ?? "done";
+    queueMicrotask(() => {
+      if (step === "fail") {
+        s.push({ type: "error", reason: "error", error: { ...reply(m, ""), stopReason: "error", errorMessage: "502" } } as any);
+        return;
+      }
+      const msg = typeof step === "string" ? reply(m, step) : reply(m, "", step);
+      s.push({ type: "start", partial: { ...msg, content: [] } } as any);
+      s.push({ type: "done", reason: msg.stopReason, message: msg } as any);
+    });
+    return s;
+  };
+  return { resolve: () => model, streamFn } as unknown as ModelRegistry;
+}
+
+/**
+ * 多 agent 用：按 system prompt 分流，每个 agent 一份剧本。并行的业务 agent 交错调模型，单一剧本的顺序就不确定了。
+ * routes: [[正则, 剧本], ...]，取第一个匹配 system prompt 的。
+ */
+export function routedRegistry(routes: Array<[RegExp, Array<Call[] | string>]>, seen: any[] = []): ModelRegistry {
+  const base = fakeRegistry([]) as any;
+  const streamFn = (m: any, context: any, options: any) => {
+    const route = routes.find(([re]) => re.test(context.systemPrompt ?? ""));
+    seen.push({ route: route?.[0].source, tools: context.tools, messages: context.messages, systemPrompt: context.systemPrompt });
+    const s = createAssistantMessageEventStream();
+    const step = route?.[1].shift() ?? "done";
+    queueMicrotask(() => {
+      const msg = typeof step === "string" ? reply(m, step) : reply(m, "", step);
+      s.push({ type: "start", partial: { ...msg, content: [] } } as any);
+      s.push({ type: "done", reason: msg.stopReason, message: msg } as any);
+    });
+    return s;
+  };
+  return { resolve: base.resolve, streamFn } as unknown as ModelRegistry;
 }

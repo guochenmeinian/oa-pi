@@ -1,13 +1,16 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
+import { panelWidth } from "@/lib/panel";
 import Icon from "./Icon";
 import s from "./Drawer.module.css";
 
-/* 右侧抽屉：完整记录、题目详情共用。点遮罩或 Esc 关闭。 */
-export default function Drawer({ title, sub, head, onClose, children, foot, wide = false }: {
-  title: ReactNode; sub?: ReactNode; head?: ReactNode; onClose: () => void; children: ReactNode; foot?: ReactNode; wide?: boolean;
+/* 右侧抽屉：完整上下文、题目详情共用。点遮罩或 Esc 关闭。 */
+export default function Drawer({ title, sub, head, aside, onClose, children, foot, wide = false, panel = false }: {
+  title: ReactNode; sub?: ReactNode; head?: ReactNode; aside?: ReactNode; onClose: () => void; children: ReactNode; foot?: ReactNode; wide?: boolean;
+  panel?: boolean;                     // 和右侧环境面板一样宽（盖在面板上，换题、看题干、看库不跳尺寸）
 }) {
+  const [w] = useState(() => (panel ? panelWidth() : 0));
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
     window.addEventListener("keydown", onKey);
@@ -15,13 +18,14 @@ export default function Drawer({ title, sub, head, onClose, children, foot, wide
   }, [onClose]);
   return (
     <div className={s.backdrop} onClick={onClose}>
-      <section className={`${s.drawer} ${wide ? s.wide : ""}`} onClick={e => e.stopPropagation()} role="dialog">
+      <section className={`${s.drawer} ${wide ? s.wide : ""}`} style={w ? { width: `min(${w}px, 100%)` } : undefined} onClick={e => e.stopPropagation()} role="dialog">
         <header className={s.head}>
           {head}
           <div className={s.headText}>
             <h2>{title}</h2>
             {sub && <small>{sub}</small>}
           </div>
+          {aside && <div className={s.aside}>{aside}</div>}
           <button className={s.close} aria-label="关闭" onClick={onClose}><Icon name="x" size={16} /></button>
         </header>
         <div className={s.body}>{children}</div>

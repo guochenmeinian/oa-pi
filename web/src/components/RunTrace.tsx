@@ -33,7 +33,7 @@ export function stepsOf(m: AssistantMessage): Step[] {
   }));
 }
 
-function CallRow({ c }: { c: LiveCall }) {
+export function CallRow({ c }: { c: LiveCall }) {
   const [open, setOpen] = useState(false);
   const meta = toolMeta(c.tool);
   const params = paramChips(c.args);

@@ -1,17 +1,26 @@
-# oa-gym-pi · 全栈编排：EnterpriseOps-Gym 7 个领域 MCP 服务 + Redis + agent 服务（TypeScript，基于 pi）+ Next.js 前端
+# oa-gym-pi · 全栈编排：EnterpriseOps-Gym 的 HR / ITSM / CSM / Calendar 四个 MCP 服务 + Redis + agent 服务（TypeScript，基于 pi）+ Next.js 前端
+#                     + 可观测 Langfuse（profile obs，按需启动）
 #
-#   cp .env.example .env        # 填 LLM_*（或 DEEPSEEK_API_KEY）、INTERNAL_API_TOKEN
+#   cp .env.example .env        # 填 LLM_*（或 DEEPSEEK_API_KEY）
 #   make gym-data               # 首次：导入题目和种子库到 data/gym（见 agent/src/cli/import.ts）
 #   docker compose up -d --build
+#   docker compose --profile obs up -d   # 加上 Langfuse
 #
 # gym 镜像来自 EnterpriseOps-Gym README（个人 Docker Hub 账号发布，仅 linux/amd64；Apple 芯片上走模拟，较慢）。
 # 端口与题目里写的 localhost:<port> 一致，所以宿主机上的脚本（npm run eval / preflight）可以直接连；
 # 容器里的 agent 通过 GYM_URL_<服务名> 改连服务名。
 name: oa-gym
 
+# 每个会话、每道题的库是 gym 容器里的 SQLite 文件（/app/mcp_databases，CSM 是 /app/databases），
+# 放在命名卷里：gym 容器重建、升级镜像都不丢。删会话时 agent 会调 delete-database 删掉对应文件。
 x-gym: &gym
   restart: unless-stopped
   platform: linux/amd64
+
+# 四个系统的镜像都加一层 libfaketime（gym/Dockerfile），时钟从公司日期开始走，
+# 和 agent 提示词里的“今天”一致（agent/src/sandbox/hq.ts 的 COMPANY_TODAY，改日期两处一起改）
+x-faketime: &faketime
+  FAKETIME: "@2025-12-01 09:00:00"
 
 # 模型 key 等配置：根目录 .env 必需；agent/.env（可选）里的同名变量覆盖它
 x-env-files: &env-files
@@ -21,45 +30,66 @@ x-env-files: &env-files
     required: false
 
 services:
+  # CSM、Calendar 镜像里没有库目录（运行时才建），新建的卷归 root，服务用户（uid 999）写不进去：先把属主改过来
+  gym-dbs-init:
+    image: alpine:3
+    command: ["chown", "999:999", "/csm", "/calendar"]
+    volumes: ["gym-csm-dbs:/csm", "gym-calendar-dbs:/calendar"]
   gym-csm:
     <<: *gym
-    image: shivakrishnareddyma225/enterpriseops-gym-mcp-csm:latest
+    depends_on: { gym-dbs-init: { condition: service_completed_successfully } }
+    image: oa-gym/gym-csm:faketime
+    build: { context: gym, args: { BASE: "shivakrishnareddyma225/enterpriseops-gym-mcp-csm:latest", RUN_AS: sncsm } }
+    environment: *faketime
     ports: ["127.0.0.1:8001:8005"]
-  gym-teams:
-    <<: *gym
-    image: shivakrishnareddyma225/enterpriseops-gym-mcp-teams:latest
-    ports: ["127.0.0.1:8002:8005"]
+    volumes: ["gym-csm-dbs:/app/databases"]
   gym-calendar:
     <<: *gym
-    image: shivakrishnareddyma225/enterpriseops-gym-mcp-calendar:latest
+    depends_on: { gym-dbs-init: { condition: service_completed_successfully } }
+    image: oa-gym/gym-calendar:faketime
+    build: { context: gym, args: { BASE: "shivakrishnareddyma225/enterpriseops-gym-mcp-calendar:latest", RUN_AS: calendar } }
+    environment: *faketime
     ports: ["127.0.0.1:8003:8003"]   # calendar 镜像监听 8003
-  gym-email:
-    <<: *gym
-    image: shivakrishnareddyma225/enterpriseops-gym-mcp-email:latest
-    ports: ["127.0.0.1:8004:8005"]
+    volumes: ["gym-calendar-dbs:/app/mcp_databases"]
   gym-itsm:
     <<: *gym
-    image: shivakrishnareddyma225/enterpriseops-gym-mcp-itsm:latest
+    image: oa-gym/gym-itsm:faketime
+    build: { context: gym, args: { BASE: "shivakrishnareddyma225/enterpriseops-gym-mcp-itsm:latest", RUN_AS: snitsm } }
+    environment: *faketime
     ports: ["127.0.0.1:8006:8005"]
+    volumes: ["gym-itsm-dbs:/app/mcp_databases"]
   gym-hr:
     <<: *gym
-    image: shivakrishnareddyma225/enterpriseops-gym-mcp-hr:latest
+    image: oa-gym/gym-hr:faketime
+    build: { context: gym, args: { BASE: "shivakrishnareddyma225/enterpriseops-gym-mcp-hr:latest", RUN_AS: snhr } }
+    environment: *faketime
     ports: ["127.0.0.1:8008:8005"]
-  gym-drive:
-    <<: *gym
-    image: shivakrishnareddyma225/enterpriseops-gym-mcp-drive:latest
-    ports: ["127.0.0.1:8009:8005"]
+    volumes: ["gym-hr-dbs:/app/mcp_databases"]
 
-  # 共享状态：环境租约（会话的库、闲置回收）、会话锁、tools/list 缓存。
-  # 开 AOF 持久化：Redis 自己重启也不丢租约，否则库会变成没人登记的孤儿。
+  # agent 的数据：会话、评测记录、评测批次、库登记（表结构见 agent/src/store/db.ts）。和 Langfuse 的 postgres 分开
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: oa
+      POSTGRES_PASSWORD: oa
+      POSTGRES_DB: oa
+    ports:
+      - "127.0.0.1:${DB_HOST_PORT:-5433}:5432"      # 宿主机上跑 npm run dev / eval 时用
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U oa"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # 会话锁、tools/list 缓存：丢了也无所谓，不持久化
   redis:
     image: redis:7-alpine
     restart: unless-stopped
-    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec"]
     ports:
       - "127.0.0.1:${REDIS_HOST_PORT:-6379}:6379"   # 宿主机上跑 npm run dev / eval 时用
-    volumes:
-      - redis-data:/data
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -76,27 +106,26 @@ services:
       PORT: 8000
       HOST: 0.0.0.0
       OA_DATA_DIR: /data
+      DATABASE_URL: postgresql://oa:oa@db:5432/oa
       REDIS_URL: redis://redis:6379
+      # 追踪发到 Langfuse（key 来自 .env 的 LANGFUSE_PUBLIC_KEY / SECRET_KEY；没起 obs profile 时导出失败也不影响主流程）
+      LANGFUSE_HOST: http://langfuse-web:3000
+      LANGFUSE_UI: http://localhost:${LANGFUSE_HOST_PORT:-3100}
       GYM_URL_SN_CSM_SERVER: http://gym-csm:8005
-      GYM_URL_GYM_TEAMS_MCP: http://gym-teams:8005
       GYM_URL_GYM_CALENDAR: http://gym-calendar:8003
-      GYM_URL_GYM_EMAIL_MCP: http://gym-email:8005
       GYM_URL_GYM_ITSM_MCP: http://gym-itsm:8005
       GYM_URL_SN_HR_INTERNAL: http://gym-hr:8005
-      GYM_URL_GYM_GOOGLE_DRIVE_MCP: http://gym-drive:8005
     ports:
       - "127.0.0.1:${AGENT_HOST_PORT:-8000}:8000"
     volumes:
-      - ./data:/data          # data/gym（题目 + 种子库）只读使用，data/runs、data/chats 写记录
+      - ./data:/data          # data/gym：题目 + 种子库
     depends_on:
+      db: { condition: service_healthy }
       redis: { condition: service_healthy }
       gym-csm: { condition: service_started }
-      gym-teams: { condition: service_started }
       gym-calendar: { condition: service_started }
-      gym-email: { condition: service_started }
       gym-itsm: { condition: service_started }
       gym-hr: { condition: service_started }
-      gym-drive: { condition: service_started }
 
   web:
     build:
@@ -111,5 +140,129 @@ services:
       - "127.0.0.1:${WEB_HOST_PORT:-3000}:3000"
     depends_on: [agent]
 
+  # ------------------------------------------------------------------ 可观测：Langfuse v3（按需启动）
+  #   docker compose --profile obs up -d       界面 http://localhost:${LANGFUSE_HOST_PORT:-3100}
+  # 6 个组件里 Redis 复用上面那个（用 1 号库，我们的 key 在 0 号库），所以只多出 5 个容器：
+  #   langfuse-web     界面 + API（收 OTLP、收 score），写 Postgres、把原始事件丢进 MinIO 和队列
+  #   langfuse-worker  从队列取事件，解析后批量写进 ClickHouse
+  #   postgres         账号、项目、API key、prompt、score 配置等"元数据"
+  #   clickhouse       trace / observation / score 本体：列式库，适合按时间、模型、标签做聚合看板
+  #   minio            S3 兼容对象存储：原始事件先落这里，worker 处理失败可以重放
+  langfuse-web:
+    profiles: [obs]
+    image: langfuse/langfuse:3
+    restart: unless-stopped
+    depends_on: &lf-deps
+      postgres: { condition: service_healthy }
+      clickhouse: { condition: service_healthy }
+      minio: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    ports:
+      - "127.0.0.1:${LANGFUSE_HOST_PORT:-3100}:3000"
+    environment: &lf-env
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/postgres
+      SALT: ${LANGFUSE_SALT:-oa-gym-local-salt}
+      ENCRYPTION_KEY: ${LANGFUSE_ENCRYPTION_KEY:-0000000000000000000000000000000000000000000000000000000000000000}
+      TELEMETRY_ENABLED: "false"
+      CLICKHOUSE_MIGRATION_URL: clickhouse://clickhouse:9000
+      CLICKHOUSE_URL: http://clickhouse:8123
+      CLICKHOUSE_USER: clickhouse
+      CLICKHOUSE_PASSWORD: clickhouse
+      CLICKHOUSE_CLUSTER_ENABLED: "false"
+      LANGFUSE_S3_EVENT_UPLOAD_BUCKET: langfuse
+      LANGFUSE_S3_EVENT_UPLOAD_REGION: auto
+      LANGFUSE_S3_EVENT_UPLOAD_ACCESS_KEY_ID: minio
+      LANGFUSE_S3_EVENT_UPLOAD_SECRET_ACCESS_KEY: miniosecret
+      LANGFUSE_S3_EVENT_UPLOAD_ENDPOINT: http://minio:9000
+      LANGFUSE_S3_EVENT_UPLOAD_FORCE_PATH_STYLE: "true"
+      LANGFUSE_S3_EVENT_UPLOAD_PREFIX: events/
+      LANGFUSE_S3_MEDIA_UPLOAD_BUCKET: langfuse
+      LANGFUSE_S3_MEDIA_UPLOAD_REGION: auto
+      LANGFUSE_S3_MEDIA_UPLOAD_ACCESS_KEY_ID: minio
+      LANGFUSE_S3_MEDIA_UPLOAD_SECRET_ACCESS_KEY: miniosecret
+      LANGFUSE_S3_MEDIA_UPLOAD_ENDPOINT: http://minio:9000
+      LANGFUSE_S3_MEDIA_UPLOAD_FORCE_PATH_STYLE: "true"
+      LANGFUSE_S3_MEDIA_UPLOAD_PREFIX: media/
+      REDIS_CONNECTION_STRING: redis://redis:6379/1
+      NEXTAUTH_URL: http://localhost:${LANGFUSE_HOST_PORT:-3100}
+      NEXTAUTH_SECRET: ${LANGFUSE_NEXTAUTH_SECRET:-oa-gym-local-nextauth}
+      # 首次启动自动建好组织、项目、API key 和登录账号（值在 .env 里），不用手点
+      LANGFUSE_INIT_ORG_ID: oa-gym
+      LANGFUSE_INIT_ORG_NAME: oa-gym
+      LANGFUSE_INIT_PROJECT_ID: oa-gym
+      LANGFUSE_INIT_PROJECT_NAME: oa-gym
+      LANGFUSE_INIT_PROJECT_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-pk-lf-oa-gym-local}
+      LANGFUSE_INIT_PROJECT_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-sk-lf-oa-gym-local}
+      LANGFUSE_INIT_USER_EMAIL: ${LANGFUSE_ADMIN_EMAIL:-admin@oa-gym.local}
+      LANGFUSE_INIT_USER_NAME: admin
+      LANGFUSE_INIT_USER_PASSWORD: ${LANGFUSE_ADMIN_PASSWORD:-oa-gym-local}
+
+  langfuse-worker:
+    profiles: [obs]
+    image: langfuse/langfuse-worker:3
+    restart: unless-stopped
+    depends_on: *lf-deps
+    environment: *lf-env
+
+  postgres:
+    profiles: [obs]
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: postgres
+    volumes:
+      - langfuse-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  clickhouse:
+    profiles: [obs]
+    image: clickhouse/clickhouse-server:25.3
+    restart: unless-stopped
+    user: "101:101"
+    environment:
+      CLICKHOUSE_DB: default
+      CLICKHOUSE_USER: clickhouse
+      CLICKHOUSE_PASSWORD: clickhouse
+    volumes:
+      - langfuse-clickhouse:/var/lib/clickhouse
+      - langfuse-clickhouse-logs:/var/log/clickhouse-server
+    healthcheck:
+      test: wget --no-verbose --tries=1 --spider http://localhost:8123/ping || exit 1
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 5s
+
+  minio:
+    profiles: [obs]
+    image: cgr.dev/chainguard/minio:latest   # docker.io/minio/minio 被镜像源拒绝（403），用 Langfuse 官方 compose 里的这个
+    restart: unless-stopped
+    entrypoint: sh
+    command: -c 'mkdir -p /data/langfuse && minio server --address ":9000" --console-address ":9001" /data'
+    environment:
+      MINIO_ROOT_USER: minio
+      MINIO_ROOT_PASSWORD: miniosecret
+    volumes:
+      - langfuse-minio:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
 volumes:
-  redis-data:
+  gym-csm-dbs:
+  gym-calendar-dbs:
+  gym-itsm-dbs:
+  gym-hr-dbs:
+  db-data:
+  langfuse-postgres:
+  langfuse-clickhouse:
+  langfuse-clickhouse-logs:
+  langfuse-minio:

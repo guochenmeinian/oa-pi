@@ -16,8 +16,6 @@ agent/.env
 data/external/
 data/gym/*
 !data/gym/task_flags.json
-data/runs/
-data/chats/
 backend/logs/
 *.log
 
@@ -28,4 +26,6 @@ backend/logs/
 
 # TypeScript 增量编译缓存
 *.tsbuildinfo
-data/gym/
+
+# 评测逐题导出，太大且含题目数据
+data/audit/

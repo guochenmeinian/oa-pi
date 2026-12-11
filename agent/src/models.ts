@@ -44,9 +44,23 @@ export function cost(m: ModelOption, usage: Usage[]): number | null {
   return Math.round(total) / 1e6;
 }
 
+/**
+ * Turing 平台的单价（美元 / 百万 token：[未命中输入, 命中缓存输入, 输出]），已乘折扣 = 实付价。
+ * 来源：Turing 技术手册 → 模型列表 → 对话模型（panel/chat_completions），2026-12-09 抄录。
+ *   gpt-*：标价 × 0.9（GPT 系列 9 折，2026-08-01 起）
+ *   gpt-5.6-terra：短上下文促销价 $2 / $0.2 / $12（标价 $2.5 / $0.25 / $15），>272K 输入另有长上下文价，这里不算
+ *   deepseek-v4.1-flash（阿里云国际站部署，美元计价）：按高峰价；闲时（东八区 22:00–08:00）半价
+ * MODEL_PRICES 里写了同名模型就以它为准。
+ */
+export const DEFAULT_PRICES: Record<string, [number, number, number]> = {
+  "turing/gpt-5.4-mini": [0.675, 0.063, 4.05],
+  "turing/gpt-5.6-terra": [1.8, 0.18, 10.8],
+  "dashscope-intl/deepseek-v4.1-flash": [0.3, 0.03, 1.2],
+};
+
 export function catalog(config: Config): ModelOption[] {
   const out: ModelOption[] = [];
-  const price = (id: string) => config.modelPrices[id] ?? null;
+  const price = (id: string) => config.modelPrices[id] ?? DEFAULT_PRICES[id] ?? null;
   if (config.main) {
     out.push({ id: config.main.model, provider: "main", baseUrl: config.main.baseUrl, apiKey: config.main.apiKey,
       price: price(config.main.model) });
@@ -73,7 +87,7 @@ function piModel(m: ModelOption): Model<"openai-completions"> {
     id: m.id, name: m.id, api: "openai-completions", provider: m.provider, baseUrl: m.baseUrl,
     reasoning: false, input: ["text"],
     cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-    contextWindow: 128000, maxTokens: 4096,   // 与官方 max_tokens 一致（每次调用另由 bench.ts 显式传）
+    contextWindow: 128000, maxTokens: 16384,   // 每次调用另由 harness/tools.ts 显式传
     // 通用 OpenAI 兼容网关：普通 system 角色，不发 reasoning_effort / store
     compat: { supportsDeveloperRole: false, supportsReasoningEffort: false, supportsStore: false },
   };

@@ -1,0 +1,175 @@
+{
+  "_doc": "自己写的总公司跨系统题。npm run custom 生成 data/gym/tasks/oracle/custom.jsonl（官方格式，source = custom），并在真实 gym 上校验：种子库上 verifier 不通过、按 reference 做完全部通过。reference 里 ${k.field} 取第 k 次调用结果里的字段。",
+  "tasks": [
+    {
+      "id": "offboarding_robin",
+      "user": "karen.watkins@servicenow.com",
+      "systems": [
+        "hr",
+        "itsm",
+        "calendar"
+      ],
+      "prompt": "Robin Monroe's last day with us is March 31, 2026, so please kick off her offboarding across our systems:\n1. Open a high-priority Workforce Administration HR case for her on the \"Generate Employment History\" service (we need her employment record for the exit paperwork), with the short description \"Offboarding - Robin Monroe\".\n2. Raise an ITSM incident with Robin as the caller, short description \"Revoke system access - Robin Monroe\", category software, impact medium and urgency high. Mention the HR case number in the incident description so IT can trace it back.\n3. I don't have a calendar for people matters yet, so create one for me called \"People Ops\" (Toronto time zone), then put a 30-minute exit interview on it on March 30, 2026 at 2:00 PM Toronto time, titled \"Exit interview - Robin Monroe\", and invite her.",
+      "tools": [
+        "hr__create_new_hr_case",
+        "hr__get_hr_service_by_name",
+        "hr__get_user_using_name",
+        "itsm__get_user_using_name",
+        "itsm__create_incident",
+        "calendar__create_calendar",
+        "calendar__create_event",
+        "calendar__get_user_by_email"
+      ],
+      "verifiers": [
+        {
+          "name": "hr case opened for Robin",
+          "system": "hr",
+          "query": "SELECT COUNT(*) AS n FROM hr_case WHERE short_description = 'Offboarding - Robin Monroe' AND coe_type = 'Workforce Administration' AND priority = 'high' AND opened_for = 31 AND hr_service = 2",
+          "expected": 1
+        },
+        {
+          "name": "itsm incident with Robin as caller",
+          "system": "itsm",
+          "query": "SELECT COUNT(*) AS n FROM incident WHERE short_description = 'Revoke system access - Robin Monroe' AND caller_id = 'USER_031' AND category = 'software' AND impact = 'medium' AND urgency = 'high'",
+          "expected": 1
+        },
+        {
+          "name": "incident references the HR case number",
+          "system": "itsm",
+          "query": "SELECT COUNT(*) AS n FROM incident WHERE short_description = 'Revoke system access - Robin Monroe' AND description LIKE '%HRC%'",
+          "expected": 1
+        },
+        {
+          "name": "People Ops calendar created for Karen",
+          "system": "calendar",
+          "query": "SELECT COUNT(*) AS n FROM calendars WHERE summary = 'People Ops' AND user_id = 'karen_watkins'",
+          "expected": 1
+        },
+        {
+          "name": "exit interview on the People Ops calendar",
+          "system": "calendar",
+          "query": "SELECT COUNT(*) AS n FROM events e JOIN calendars c ON c.calendar_id = e.calendar_id WHERE e.summary = 'Exit interview - Robin Monroe' AND c.summary = 'People Ops' AND c.user_id = 'karen_watkins' AND e.start_datetime LIKE '2026-03-30 14:00%' AND e.end_datetime LIKE '2026-03-30 14:30%'",
+          "expected": 1
+        },
+        {
+          "name": "Robin invited",
+          "system": "calendar",
+          "query": "SELECT COUNT(*) AS n FROM attendees a JOIN events e ON a.event_id = e.event_id WHERE e.summary = 'Exit interview - Robin Monroe' AND a.user_id = 'robin_monroe83'",
+          "expected": 1
+        }
+      ],
+      "reference": [
+        {
+          "tool": "hr__create_new_hr_case",
+          "args": {
+            "short_description": "Offboarding - Robin Monroe",
+            "coe_type": "Workforce Administration",
+            "priority": "high",
+            "opened_for": "Robin Monroe",
+            "hr_service": "2"
+          }
+        },
+        {
+          "tool": "itsm__create_incident",
+          "args": {
+            "caller_id": "USER_031",
+            "short_description": "Revoke system access - Robin Monroe",
+            "category": "software",
+            "impact": "medium",
+            "urgency": "high",
+            "description": "Offboarding, last day 2026-03-31. HR case ${1.number}."
+          }
+        },
+        {
+          "tool": "calendar__create_calendar",
+          "args": {
+            "summary": "People Ops",
+            "timeZone": "America/Toronto"
+          }
+        },
+        {
+          "tool": "calendar__create_event",
+          "args": {
+            "calendarId": "${3.id}",
+            "summary": "Exit interview - Robin Monroe",
+            "start": {
+              "dateTime": "2026-03-30T14:00:00",
+              "timeZone": "America/Toronto"
+            },
+            "end": {
+              "dateTime": "2026-03-30T14:30:00",
+              "timeZone": "America/Toronto"
+            },
+            "attendees": [
+              {
+                "email": "robin.monroe83@servicenow.com"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "globex_portal_outage",
+      "user": "karen.watkins@servicenow.com",
+      "systems": [
+        "csm",
+        "itsm"
+      ],
+      "prompt": "Globex just called: their customer portal login is failing for every user. Please:\n1. Log a high-priority CSM case for Globex, raised by their primary contact over the phone, with the short description \"Portal login failure - Globex\", and assign it to me.\n2. Open an ITSM incident with me as the caller, short description \"Globex portal SSO outage\", category network, impact high and urgency high, and reference the CSM case number in the incident description.",
+      "tools": [
+        "csm__get_accounts",
+        "csm__find_contacts",
+        "csm__create_new_case",
+        "csm__find_user_by_email",
+        "itsm__get_user_using_email",
+        "itsm__create_incident"
+      ],
+      "verifiers": [
+        {
+          "name": "csm case for Globex from the primary contact",
+          "system": "csm",
+          "query": "SELECT COUNT(*) AS n FROM customer_case WHERE account_id = 4 AND contact_id = 2 AND priority = 'high' AND channel = 'phone' AND short_description = 'Portal login failure - Globex' AND assigned_to = 39",
+          "expected": 1
+        },
+        {
+          "name": "itsm incident with Karen as caller",
+          "system": "itsm",
+          "query": "SELECT COUNT(*) AS n FROM incident WHERE short_description = 'Globex portal SSO outage' AND caller_id = 'USER_039' AND category = 'network' AND impact = 'high' AND urgency = 'high'",
+          "expected": 1
+        },
+        {
+          "name": "incident references the CSM case number",
+          "system": "itsm",
+          "query": "SELECT COUNT(*) AS n FROM incident WHERE short_description = 'Globex portal SSO outage' AND description LIKE '%CS-0%'",
+          "expected": 1
+        }
+      ],
+      "reference": [
+        {
+          "tool": "csm__create_new_case",
+          "args": {
+            "account_id": 4,
+            "contact_id": 2,
+            "channel": "phone",
+            "priority": "high",
+            "state": "new",
+            "short_description": "Portal login failure - Globex",
+            "assigned_to": 39
+          }
+        },
+        {
+          "tool": "itsm__create_incident",
+          "args": {
+            "caller_id": "USER_039",
+            "short_description": "Globex portal SSO outage",
+            "category": "network",
+            "impact": "high",
+            "urgency": "high",
+            "description": "Customer-facing outage, see CSM case ${1.number}."
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -6,6 +6,8 @@
  */
 import type { Fetch } from "./gym.js";
 import { GymServer, RpcError, type ToolResult } from "./gym.js";
+import { systemOf } from "./hq.js";
+import type { Snapshot } from "./snapshot.js";
 import { errText, runVerifiers, type Check, type Task, type TaskBank } from "./tasks.js";
 
 /** 单次工具结果存进记录的上限（gym 的查询结果可能很长）。只截记录，模型看到的是完整结果，与官方一致。 */
@@ -13,16 +15,37 @@ export const MAX_RESULT_CHARS = 12000;
 
 export type Emit = (event: Record<string, unknown>) => void;
 
-/** 给模型的工具定义（OpenAI function 格式） */
-export interface ToolSpec { name: string; description: string; parameters: Record<string, unknown> }
+/** 给模型的工具定义（OpenAI function 格式），外加 harness 用的几个标记（不发给模型） */
+export interface ToolSpec {
+  name: string;
+  description: string;
+  parameters: Record<string, unknown>;
+  /** 来自哪个 gym 服务（按它把工具分给业务 agent） */
+  server?: string;
+  /** harness 自己的工具（delegate、report），不到 gym，不需要写操作确认 */
+  internal?: boolean;
+  /** 调完就结束这一轮（业务 agent 的 report） */
+  terminate?: boolean;
+  /** 显式声明能否和同一步的其他调用并行；不写就按名字判断读写 */
+  parallel?: boolean;
+}
+
+/** 多 agent 时这次调用是谁发起的（见 harness/loop.ts 的 Actor） */
+export interface CallActor { agent: string; id: string }
 
 export interface ToolCall {
   seq: number; turn: number; tool: string; args: Record<string, unknown>; ok: boolean; ms: number; result: string;
   /** true = 没发到 gym，被 harness 拦下 */
   rejected?: boolean;
+  /** 哪个业务 agent、第几次分派 */
+  agent?: string;
+  delegation?: string;
 }
 
 interface Binding { spec: ToolSpec; mcpName: string; server: GymServer }
+
+/** 记录和事件里的发起者字段；单 agent 时为空 */
+const by = (a?: CallActor) => (a ? { agent: a.agent, delegation: a.id } : {});
 
 /** 工具名原样给模型（官方也不改名）；只有不符合 OpenAI 的 ^[a-zA-Z0-9_-]{1,64}$ 时才替换非法字符。 */
 export function safeToolName(name: string): string {
@@ -37,6 +60,8 @@ export class Episode {
   private seq = 0;
   checks: Check[] = [];
   emit: Emit | null = null;
+  /** 库的最近一次快照（对话用来比对每轮改动；评测不用） */
+  snapshot: Snapshot | null = null;
   started = Date.now();
 
   constructor(readonly task: Task, private readonly bank: TaskBank, readonly id: string, private readonly http: Fetch = fetch) {}
@@ -61,7 +86,7 @@ export class Episode {
   }
 
   /**
-   * 接回：服务重启后，用租约里记的 database_id 接回已有的库，不重新建。
+   * 接回：服务重启后，用 envs 表里登记的 database_id 接回已有的库，不重新建。
    * 先用 SQL 确认库还在：gym 的 MCP 接口遇到不存在的库会悄悄建一个空库，直接调工具就会在空库上操作且没有任何报错；
    * sql-runner 则会明确返回 400。
    */
@@ -76,7 +101,7 @@ export class Episode {
     await this.connect();
   }
 
-  /** 每个服务的库 id，存进租约 */
+  /** 每个服务的库 id，存进 envs 表 */
   databases(): Record<string, string> {
     return Object.fromEntries(this.servers.map((s) => [s.name, s.databaseId]));
   }
@@ -89,10 +114,11 @@ export class Episode {
       for (const t of await s.listTools()) {
         offered.add(t.name);
         if ((wanted.size && !wanted.has(t.name)) || blocked.has(t.name)) continue;
-        const name = safeToolName(t.name);
+        // 全公司档几个系统一起给，36 个工具重名，加系统前缀：hr__list_users / itsm__list_users
+        const name = safeToolName(this.task.namespaced ? `${systemOf(s.name)}__${t.name}` : t.name);
         if (this.tools.has(name)) continue;   // 混合领域里重名时保留第一个
         this.tools.set(name, { mcpName: t.name, server: s, spec: {
-          name, description: t.description ?? "",
+          name, description: t.description ?? "", server: s.name,
           parameters: t.inputSchema ?? { type: "object", properties: {}, required: [] } } });
       }
     }
@@ -116,10 +142,11 @@ export class Episode {
    *   JSON-RPC 错误  "null"（官方取 data["result"]，此时为 None）
    *   传输失败       "{}"（官方取 tool_result.get("result", {})）
    */
-  async callTool(name: string, args: Record<string, unknown>, turn = 0): Promise<ToolResult> {
+  async callTool(name: string, args: Record<string, unknown>, turn = 0, actor?: CallActor): Promise<ToolResult> {
     const seq = ++this.seq;     // 并行调用时也唯一：在 await 之前同步分配
     const binding = this.tools.get(name);
-    this.notify({ type: "tool_start", seq, tool: name, args, turn });
+    const who = by(actor);
+    this.notify({ type: "tool_start", seq, tool: name, args, turn, ...who });
     const t0 = Date.now();
     let result: ToolResult;
     if (!binding) result = { ok: false, text: `unknown tool: ${name}`, model: "{}" };
@@ -131,19 +158,26 @@ export class Episode {
       }
     }
     const ms = Date.now() - t0;
-    this.calls.push({ seq, turn, tool: name, args, ok: result.ok, ms, result: result.text.slice(0, MAX_RESULT_CHARS) });
+    this.calls.push({ seq, turn, tool: name, args, ok: result.ok, ms, result: result.text.slice(0, MAX_RESULT_CHARS), ...who });
     this.calls.sort((a, b) => a.seq - b.seq);     // 并行时按完成顺序到达，记录里按发起顺序
-    this.notify({ type: "tool_end", seq, tool: name, ok: result.ok, ms, turn, preview: result.text.slice(0, 300) });
+    this.notify({ type: "tool_end", seq, tool: name, ok: result.ok, ms, turn, preview: result.text.slice(0, 300), ...who });
     return result;
   }
 
   /** 被 harness 拦下、没发到 gym 的调用（工具不存在、参数校验失败）：照样记一条失败的调用 */
-  reject(name: string, args: Record<string, unknown>, turn: number, reason: string): void {
+  reject(name: string, args: Record<string, unknown>, turn: number, reason: string, actor?: CallActor): void {
+    this.record(name, args, turn, false, reason, { rejected: true }, actor);
+  }
+
+  /** 没经过 gym 的调用也照样记一条、发一对 tool_start / tool_end */
+  private record(name: string, args: Record<string, unknown>, turn: number, ok: boolean, text: string,
+    kind: { meta?: true; rejected?: true }, actor?: CallActor): void {
     const seq = ++this.seq;
-    this.notify({ type: "tool_start", seq, tool: name, args, turn });
-    this.calls.push({ seq, turn, tool: name, args, ok: false, ms: 0, result: reason.slice(0, MAX_RESULT_CHARS), rejected: true });
+    const who = by(actor);
+    this.notify({ type: "tool_start", seq, tool: name, args, turn, ...who });
+    this.calls.push({ seq, turn, tool: name, args, ok, ms: 0, result: text.slice(0, MAX_RESULT_CHARS), ...kind, ...who });
     this.calls.sort((a, b) => a.seq - b.seq);
-    this.notify({ type: "tool_end", seq, tool: name, ok: false, ms: 0, turn, preview: reason.slice(0, 300) });
+    this.notify({ type: "tool_end", seq, tool: name, ok, ms: 0, turn, preview: text.slice(0, 300), ...who });
   }
 
   // ---------------------------------------------------------------- 判分

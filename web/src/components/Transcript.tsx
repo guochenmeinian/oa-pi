@@ -1,13 +1,16 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import type { AssistantMessage, Chat, TranscriptItem, Usage } from "@/lib/api";
+import { useEffect, useRef, useState } from "react";
+import { getObs, type AssistantMessage, type Chat, type TranscriptItem, type Usage } from "@/lib/api";
 import { fmtMs, num, pretty } from "@/lib/tools";
 import Drawer, { Fold, Pre, Stats } from "./Drawer";
+import Icon from "./Icon";
+import { agentMeta } from "./TeamTrace";
 import s from "./Transcript.module.css";
 
-/* 完整记录：每一轮模型实际收到和返回的全部内容——领域规则 → 带上的历史 → 本轮用户消息 → 逐步的工具调用与返回 → 答案，
- * 以及每次模型调用的 token 和缓存命中。focus 是要定位到的那条回答在 messages 里的下标。 */
+/* 完整上下文：每一轮每个 agent 实际收到和返回的全部内容——系统提示词 → 本轮消息 → 逐步的工具调用与返回，
+ * 以及每次模型调用的 token 和缓存命中。调度的最后一条消息就是回答，不再单列。
+ * focus 是要定位到的那条回答在 messages 里的下标。 */
 
 const pct = (v: number | null | undefined) => (v == null ? "—" : `${Math.round(v * 100)}%`);
 const hitRate = (us: Usage[]) => {
@@ -38,7 +41,32 @@ function UsageTable({ rows }: { rows: Usage[] }) {
   );
 }
 
-function Msg({ m }: { m: TranscriptItem }) {
+const sumOf = (us: Usage[]) => us.reduce((a, u) => ({ prompt: a.prompt + u.prompt, cache_read: a.cache_read + u.cache_read, output: a.output + u.output }),
+  { prompt: 0, cache_read: 0, output: 0 });
+const tok = (u: Usage) => `输入 ${num(u.prompt)} · 输出 ${num(u.output)}`;
+
+/** 一次工具调用：工具名 + 参数（delegate 直接写成“交给谁：交代了什么”） */
+function Call({ name, args }: { name: string; args: unknown }) {
+  const a = (args ?? {}) as Record<string, unknown>;
+  if (name === "delegate" && typeof a.task === "string") {
+    const { agent, task, ...rest } = a;
+    return (
+      <div className={s.call}>
+        <code>delegate → {agentMeta(String(agent)).label}</code>
+        <p>{task}</p>
+        {Object.keys(rest).length > 0 && <Pre text={JSON.stringify(rest, null, 1)} max={600} />}
+      </div>
+    );
+  }
+  return (
+    <div className={s.call}>
+      <code>{name}</code>
+      {Object.keys(a).length > 0 && <Pre text={JSON.stringify(a, null, 1)} max={600} />}
+    </div>
+  );
+}
+
+function Msg({ m, userLabel }: { m: TranscriptItem; userLabel: string }) {
   if (m.role === "tool") {
     return (
       <li className={`${s.msg} ${s.mTool} ${m.isError ? s.mBad : ""}`}>
@@ -52,17 +80,35 @@ function Msg({ m }: { m: TranscriptItem }) {
       <li className={`${s.msg} ${s.mAsst}`}>
         <span className={s.role}>模型</span>
         {m.text ? <Pre text={m.text} /> : null}
-        {m.toolCalls?.map((c, i) => (
-          <div key={i} className={s.call}><code>{c.name}</code><span>{JSON.stringify(c.args)}</span></div>
-        ))}
+        {m.toolCalls?.map((c, i) => <Call key={i} name={c.name} args={c.args} />)}
       </li>
     );
   }
   return (
     <li className={`${s.msg} ${s.mUser}`}>
-      <span className={s.role}>{m.role === "user" ? "用户" : m.role}</span>
+      <span className={s.role}>{m.role === "user" ? userLabel : m.role}</span>
       <Pre text={m.text || ""} />
     </li>
+  );
+}
+
+/** 一个 agent 这一轮的上下文：系统提示词 → （之前的对话）→ 本轮消息 */
+function Agent({ title, hint, prompt, earlier, items, userLabel, error, open = false }: {
+  title: string; hint: string; prompt?: string; earlier?: number; items: TranscriptItem[]; userLabel: string; error?: string; open?: boolean;
+}) {
+  return (
+    <Fold title={title} hint={hint} open={open}>
+      <div className={s.agent}>
+        {prompt && (
+          <Fold title="系统提示词" hint={`${num(prompt.length)} 字`}>
+            <Pre text={prompt} max={4000} />
+          </Fold>
+        )}
+        {earlier ? <p className={s.earlier}>之前的对话 {earlier} 条消息（见前面几轮）</p> : null}
+        <ol className={s.msgs}>{items.map((m, j) => <Msg key={j} m={m} userLabel={userLabel} />)}</ol>
+        {error && <p className={s.err}>{error}</p>}
+      </div>
+    </Fold>
   );
 }
 
@@ -71,6 +117,12 @@ function Turn({ q, a, n, earlier, focused }: { q: string; a: AssistantMessage; n
   useEffect(() => { if (focused) ref.current?.scrollIntoView({ behavior: "smooth", block: "start" }); }, [focused]);
   const usage = a.usage ?? [];
   const items = a.transcript ?? [];
+  const dels = a.delegations ?? [];
+  // 调度自己的用量 = 全部 − 各业务 agent − 各次检查
+  const others = sumOf([...dels.flatMap(d => d.usage ?? []), ...dels.flatMap(d => (d.reviews ?? []).flatMap(r => r.usage))]);
+  const all = sumOf(usage);
+  const mine = { prompt: all.prompt - others.prompt, cache_read: all.cache_read - others.cache_read, output: all.output - others.output };
+  const said = items.filter(m => m.role === "assistant").length;
   return (
     <article ref={ref} className={`${s.turn} ${focused ? s.focused : ""}`}>
       <header className={s.turnHead}>
@@ -78,8 +130,8 @@ function Turn({ q, a, n, earlier, focused }: { q: string; a: AssistantMessage; n
         <div>
           <b>{q}</b>
           <small>
-            {new Date(a.at).toLocaleTimeString()} · {a.model.split("/").pop()} · {fmtMs(a.ms)} · 模型调用 {usage.length} 次 ·
-            工具调用 {a.calls.length} 次 · 缓存命中 {pct(hitRate(usage))} · history {earlier ? `${a.context ?? 0} 条消息` : "无"}
+            {new Date(a.at).toLocaleTimeString()} · {a.model.split("/").pop()} · {fmtMs(a.ms)} · {num(all.prompt + all.output)} tokens
+            {a.cost ? ` · $${a.cost.toFixed(4)}` : ""} · 缓存命中 {pct(hitRate(usage))}
           </small>
         </div>
       </header>
@@ -87,14 +139,23 @@ function Turn({ q, a, n, earlier, focused }: { q: string; a: AssistantMessage; n
         <p className={s.quiet}>—</p>
       ) : (
         <>
-          <Fold title="usage" hint={`输入 ${num(a.tokens.prompt)} · 命中 ${num(a.tokens.cache_read)} · 输出 ${num(a.tokens.output)}`} open={focused}>
+          <Agent title="调度" hint={`模型调用 ${said} 次 · ${tok(mine)}`} prompt={a.system_prompt} open
+            earlier={earlier ? a.context ?? 0 : 0} items={items} userLabel="员工" error={a.error} />
+          {/* 每次分派是一个独立的上下文：业务 agent 收到的第一条消息就是调度交代的 task，看不到别的 agent */}
+          {dels.map(d => (
+            <div key={d.id} className={s.pair}>
+              <Agent title={`${agentMeta(d.agent).label} · ${d.id}`} userLabel="调度交代"
+                hint={`第 ${d.step} 步 · ${d.status} · 模型调用 ${d.steps} 次 · ${tok(sumOf(d.usage ?? []))} · ${fmtMs(d.ms)}`}
+                prompt={d.system_prompt} items={d.transcript ?? []} error={d.error} />
+              {(d.reviews ?? []).map((r, i) => (
+                <Agent key={i} title={`检查 · ${d.id}${(d.reviews ?? []).length > 1 ? ` 第 ${i + 1} 次` : ""}`} userLabel="待检查"
+                  hint={`${r.ok ? "通过" : "有问题"} · 模型调用 ${r.steps} 次 · ${tok(sumOf(r.usage))} · ${fmtMs(r.ms)}`}
+                  items={r.transcript} />
+              ))}
+            </div>
+          ))}
+          <Fold title="每次模型调用" hint={`${usage.length} 次 · 命中 ${num(all.cache_read)}`} open={false}>
             <UsageTable rows={usage} />
-          </Fold>
-          <Fold title="messages" hint={`${items.filter(m => m.role === "assistant").length} 次模型输出 · ${items.filter(m => m.role === "tool").length} 次工具返回`} open>
-            <ol className={s.msgs}>{items.map((m, j) => <Msg key={j} m={m} />)}</ol>
-          </Fold>
-          <Fold title="answer">
-            {a.error ? <p className={s.err}>{a.error}</p> : <Pre text={a.text || "（空）"} />}
           </Fold>
         </>
       )}
@@ -111,6 +172,12 @@ export default function Transcript({ chat, focus, onClose }: { chat: Chat; focus
   });
   const usage = turns.flatMap(t => t.a.usage ?? []);
   const sum = (k: keyof Usage) => usage.reduce((a, u) => a + u[k], 0);
+  const spent = turns.reduce((a, t) => a + (t.a.cost ?? 0), 0);
+  const [trace, setTrace] = useState<string | null>(null);
+  useEffect(() => {
+    if (chat.readonly) return;
+    getObs().then(o => setTrace(o.sessions ? o.sessions + encodeURIComponent(chat.id) : null)).catch(() => setTrace(null));
+  }, [chat.id, chat.readonly]);
   // 重置之后上下文清空：每轮的"之前几轮"从最近一次重置算起
   const resetAt = chat.messages.map((m, i) => (m.role === "event" ? i : -1)).filter(i => i >= 0);
   const earlierOf = (i: number) => {
@@ -119,13 +186,19 @@ export default function Transcript({ chat, focus, onClose }: { chat: Chat; focus
   };
 
   return (
-    <Drawer title="完整记录" sub={`${chat.source.task_id ?? ""} · ${chat.source.mode ?? ""}`} onClose={onClose}>
+    <Drawer title="完整上下文" sub={[chat.user?.name || chat.user?.email, chat.task_id ?? "全公司"].filter(Boolean).join(" · ")} onClose={onClose}
+      aside={<>
+        <span>{num(sum("prompt") + sum("output"))} tokens{spent ? ` · $${spent.toFixed(4)}` : ""}</span>
+        {trace && <a href={trace} target="_blank" rel="noreferrer">Langfuse<Icon name="external" size={12} /></a>}
+      </>}>
       <Stats items={[["对话轮数", turns.length], ["模型调用", usage.length], ["输入 token", num(sum("prompt"))],
         ["缓存命中率", pct(hitRate(usage))]]} />
       <div className={s.session}>
-        <Fold title="system_prompt" hint={`${num(chat.system_prompt.length)} 字`}>
-          <Pre text={chat.system_prompt} max={4000} />
-        </Fold>
+        {!turns.some(t => t.a.system_prompt) && (
+          <Fold title="系统提示词" hint={`${num(chat.system_prompt.length)} 字`}>
+            <Pre text={chat.system_prompt} max={4000} />
+          </Fold>
+        )}
         <Fold title="tools" hint={`${chat.tools.length}`}>
           <div className={s.tools}>{chat.tools.map(t => <code key={t}>{t}</code>)}</div>
         </Fold>

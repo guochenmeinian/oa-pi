@@ -1,0 +1,26 @@
+assignment_rules [8]: assignment_rule_id, name, based_on_skills, based_on_country, based_on_priority, active, user_group->user_group.group_id, users, org_id->organization.org_id, created_at, updated_at
+checklist [90]: checklist_id, checklist_item_description, checked, case_task_id->hr_case_task.hr_case_task_id, org_id->organization.org_id, created_at, updated_at
+escalation_rule [5]: escalation_rule_id, escalate_from->user_group.group_id, escalate_to->user_group.group_id, org_id->organization.org_id, created_at, updated_at
+hr_case [60]: hr_case_id, number, status, hr_service->hr_service.hr_service_id, opened_for->hr_profile.hr_profile_id, opened_by->hr_profile.hr_profile_id, priority, source, assigned_to->user.user_id, assignment_group->user_group.group_id, short_description, worknotes, skills, approval_criteria->hr_criteria.hr_criteria_id, coe_type, approver->user.user_id, request_status, account_number, account_type, created_at, updated_at, org_id->organization.org_id
+hr_case_knowledge [12]: hr_case_kb_id, hr_case_id->hr_case.hr_case_id, knowledge_id->knowledge.knowledge_id, used_as, org_id->organization.org_id, created_at, updated_at
+hr_case_task [149]: hr_case_task_id, number, status, assigned_to->user.user_id, assignment_group->user_group.group_id, short_description, task_type, hr_service->hr_service.hr_service_id, external_url, worknotes, active, parent_case->hr_case.hr_case_id, org_id->organization.org_id, created_at, updated_at
+hr_criteria [7]: hr_criteria_id, name, type, active, user_group->user_group.group_id, users, created_at, updated_at, org_id->organization.org_id
+hr_profile [100]: hr_profile_id, number, gender, user_id->user.user_id, personal_email, marital_status, type, dob, nationality, employment_start_date, employment_end_date, manager->hr_profile.hr_profile_id, location_type, national_tax_id, position, created_at, updated_at, org_id->organization.org_id
+hr_service [54]: hr_service_id, service_name, fulfillment_type, topic_detail->topic_detail.topic_detail_id, service_template->service_template.service_template_id, hr_criteria->hr_criteria.hr_criteria_id, active, org_id->organization.org_id, created_at, updated_at
+knowledge [6]: knowledge_id, kb_number, title, body, state, visibility, owner_id->user.user_id, created_at, updated_at, org_id->organization.org_id
+notification [60]: notification_id, hr_case_id->hr_case.hr_case_id, email, type, status, created_at, org_id->organization.org_id, updated_at
+organization [20]: org_id, name, active, created_at, updated_at
+permission [38]: perm_id, resource, action, created_at, updated_at
+role [4]: role_id, name, created_at, updated_at
+role_permission [76]: role_id->role.role_id, perm_id->permission.perm_id, created_at, updated_at
+service_template [6]: service_template_id, name, change_request_values, active, coe_type, org_id->organization.org_id, created_at, updated_at
+skill [19]: skill_id, name, active, org_id->organization.org_id, created_at, updated_at
+survey [6]: survey_id, question_1, question_2, question_3, question_4, question_5, org_id->organization.org_id, created_at, updated_at
+survey_instance [25]: survey_instance_id, survey_id->survey.survey_id, case_task_id->hr_case_task.hr_case_task_id, assigned_to->user.user_id, org_id->organization.org_id, answer_1, answer_2, answer_3, answer_4, answer_5, created_at, updated_at
+topic_category [12]: topic_category_id, active, name, coe_type, org_id->organization.org_id, created_at, updated_at
+topic_detail [35]: topic_detail_id, active, name, topic_category->topic_category.topic_category_id, org_id->organization.org_id, created_at, updated_at
+user [100]: user_id, first_name, last_name, email, phone, role->role.name, active, org_id->organization.org_id, static_token, created_at, updated_at
+user_group [18]: group_id, name, type, active, org_id->organization.org_id, created_at, updated_at
+user_group_member [43]: member_id, group_id->user_group.group_id, user_id->user.user_id, org_id->organization.org_id, created_at, updated_at
+user_role [100]: user_id->user.user_id, role_id->role.role_id, org_id->organization.org_id, created_at, updated_at
+user_skill [335]: user_skill_id, skill->skill.skill_id, user->user.user_id, org_id->organization.org_id, created_at, updated_at

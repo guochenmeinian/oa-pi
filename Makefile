@@ -5,7 +5,7 @@ help:
 	@echo ""
 	@echo "准备"
 	@echo "  make gym-data      下载 EnterpriseOps-Gym 题目 + 种子库，导入 data/gym（宿主机跑，需要 Node ≥ 22）"
-	@echo "  make gym-pull      拉取 7 个 gym MCP 镜像（amd64，约 10GB）"
+	@echo "  make gym-pull      构建 4 个 gym MCP 镜像（拉官方镜像，加一层 libfaketime；amd64）"
 	@echo ""
 	@echo "开发 / 运行"
 	@echo "  make dev           全栈 + 源码挂载 + 热重载"
@@ -16,9 +16,9 @@ help:
 	@echo "  make doctor        自检：模型连通 + 一轮工具调用（M=模型 id）"
 	@echo "  make down          停止并删除容器"
 	@echo ""
-	@echo "评测（在 agent 容器里跑，结果写 data/runs 与 data/reports）"
+	@echo "评测（在 agent 容器里跑，结果写进 Postgres，网页“评测”页可看）"
 	@echo "  make preflight D=hr        空库质检：不做任何操作就跑检查，标记坏题 → data/gym/task_flags.json"
-	@echo "  make eval D=hr N=20 M=     跑题 + SQL 判分（D 领域，N 题数，M 模型 id，C 并发）"
+	@echo "  make eval N=20 M=          跑题 + SQL 判分（N 抽几道，0 = 全部；M 模型 id，C 并发）"
 
 COMPOSE ?= docker compose
 COMPOSE_DEV = $(COMPOSE) -f docker-compose.yml -f docker-compose.dev.yml
@@ -36,7 +36,7 @@ gym-data: agent/node_modules
 	cd agent && npm run gym:import -- --download
 
 gym-pull:
-	$(COMPOSE) pull gym-csm gym-teams gym-calendar gym-email gym-itsm gym-hr gym-drive
+	$(COMPOSE) build --pull gym-csm gym-calendar gym-itsm gym-hr
 
 # ---------- 开发 / 运行 ----------
 dev:
@@ -75,4 +75,4 @@ preflight:
 	$(COMPOSE) exec agent node dist/cli/preflight.js --domain $(D) --concurrency $(C)
 
 eval:
-	$(COMPOSE) exec agent node dist/cli/eval.js --domain $(D) --limit $(N) --concurrency $(C) $(if $(M),--model $(M),)
+	$(COMPOSE) exec agent node dist/cli/eval.js --sample $(N) --concurrency $(C) $(if $(M),--model $(M),)
